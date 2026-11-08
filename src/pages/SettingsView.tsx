@@ -10,13 +10,16 @@ import {
   Save,
   Server,
   FileCheck,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { CURRENT_STUDENT } from '../data/mockData';
+import { useTheme } from '../context/ThemeContext';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 export const SettingsView: React.FC = () => {
   const [notifyDeadlines, setNotifyDeadlines] = useState(true);
   const [notifyIaTimetable, setNotifyIaTimetable] = useState(true);
-  const [notifyInternships, setNotifyInternships] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   const handleSaveSettings = (e: React.FormEvent) => {
@@ -85,6 +88,29 @@ export const SettingsView: React.FC = () => {
         {/* Right: Notifications & Backend Integration Ready info (2 cols) */}
         <div className="lg:col-span-2 space-y-6">
           
+          {/* Portal Theme & Appearance Preference */}
+          <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#E8DDF5] flex items-center justify-center text-[#553b7d]">
+                  <Sun className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#252532] font-['Space_Grotesk']">
+                    Appearance & Theme
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Switch between the neutral light theme and the extracted dark CSS palette
+                  </p>
+                </div>
+              </div>
+              <ThemeToggle />
+            </div>
+            <p className="text-xs text-neutral-600 leading-relaxed">
+              Theme preference is automatically saved to your browser session. In dark theme, colors are extracted directly from the JCET lavender and purple palette for an eye-friendly reading experience.
+            </p>
+          </div>
+
           {/* Notification Preferences */}
           <form onSubmit={handleSaveSettings} className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -126,19 +152,6 @@ export const SettingsView: React.FC = () => {
                   type="checkbox"
                   checked={notifyIaTimetable}
                   onChange={(e) => setNotifyIaTimetable(e.target.checked)}
-                  className="w-4 h-4 text-[#7c51b0] rounded focus:ring-[#C8B4E8]"
-                />
-              </label>
-
-              <label className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] cursor-pointer hover:border-[#C8B4E8] transition-colors">
-                <div>
-                  <div className="font-bold text-[#252532]">Placement & Internship Broadcasts</div>
-                  <div className="text-xs text-neutral-500">Instant alerts for new campus hiring drives matching your CGPA</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={notifyInternships}
-                  onChange={(e) => setNotifyInternships(e.target.checked)}
                   className="w-4 h-4 text-[#7c51b0] rounded focus:ring-[#C8B4E8]"
                 />
               </label>

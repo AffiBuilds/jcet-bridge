@@ -7,13 +7,18 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  Lock,
 } from 'lucide-react';
 import { Modal } from '../components/Modal';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { useAuth } from '../context/AuthContext';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { login } = useAuth();
 
+  const authRequiredMessage = (location.state as any)?.authRequiredMessage;
   const initialMode = (location.state as any)?.mode === 'register' ? 'register' : 'login';
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -66,7 +71,9 @@ export const AuthPage: React.FC = () => {
     setIsLoading(true);
     setTimeout(() => {
       setIsLoading(false);
-      navigate('/dashboard');
+      login(usn, password);
+      const destination = (location.state as any)?.from || '/dashboard';
+      navigate(destination, { replace: true });
     }, 600);
   };
 
@@ -104,7 +111,7 @@ export const AuthPage: React.FC = () => {
       <div className="absolute bottom-10 right-10 w-96 h-96 bg-[#C8B4E8]/40 rounded-full blur-3xl pointer-events-none -z-0" />
 
       {/* Top Bar with Back Link */}
-      <header className="max-w-[1100px] w-full mx-auto flex items-center justify-between py-2 relative z-10">
+      <header className="max-w-[1100px] w-full mx-auto flex items-center justify-between py-2 relative z-10 gap-3">
         <Link
           to="/"
           className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-600 hover:text-[#7C51B0] transition-colors"
@@ -113,9 +120,12 @@ export const AuthPage: React.FC = () => {
           <span>Back to Home</span>
         </Link>
 
-        <div className="text-xs text-neutral-500 font-medium hidden sm:flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Student-to-Student Academic Portal • VTU 2022 Scheme</span>
+        <div className="flex items-center gap-3">
+          <div className="text-xs text-neutral-500 font-medium hidden sm:flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Student-to-Student Academic Portal • VTU 2022 Scheme</span>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -150,7 +160,7 @@ export const AuthPage: React.FC = () => {
               </div>
 
               {/* Title & Subtitle matching Dribbble reference */}
-              <div className="mb-7">
+              <div className="mb-6">
                 <h1 className="text-3xl font-extrabold text-[#252532] tracking-tight">
                   {mode === 'login' ? 'Login' : 'Student Activation'}
                 </h1>
@@ -160,6 +170,14 @@ export const AuthPage: React.FC = () => {
                     : 'Activate your student profile to connect with peers'}
                 </p>
               </div>
+
+              {/* Login required warning banner if redirected */}
+              {authRequiredMessage && (
+                <div className="mb-5 p-3.5 rounded-2xl bg-[#E8DDF5] border border-[#C8B4E8] text-xs font-semibold text-[#4A2E73] flex items-center gap-2.5 shadow-2xs animate-in fade-in">
+                  <Lock className="w-4 h-4 text-[#7C51B0] shrink-0" />
+                  <span>{authRequiredMessage}</span>
+                </div>
+              )}
 
               {/* Error banner if any */}
               {errorMsg && (

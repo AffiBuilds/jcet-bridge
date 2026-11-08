@@ -11,6 +11,7 @@ import {
   Layers,
   ShieldCheck,
 } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -18,6 +19,7 @@ export const Navbar: React.FC = () => {
 
   const navLinks = [
     { label: 'Overview', href: '#overview' },
+    { label: 'Chatbot Overview', href: '#chatbot-overview' },
     { label: 'Features', href: '#features' },
     { label: 'How It Works', href: '#how-it-works' },
     { label: 'Benefits', href: '#benefits' },
@@ -65,6 +67,14 @@ export const Navbar: React.FC = () => {
 
           {/* Action Buttons */}
           <div className="hidden sm:flex items-center gap-3">
+            <ThemeToggle />
+            <a
+              href="#chatbot-overview"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8DDF5] hover:bg-[#dfd0f1] text-[#553b7d] text-xs font-bold transition-all shadow-2xs hover:scale-105"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#7c51b0]" />
+              <span>Chatbot Overview</span>
+            </a>
             <Link
               to="/auth"
               state={{ mode: 'login' }}
@@ -84,6 +94,7 @@ export const Navbar: React.FC = () => {
 
           {/* Mobile menu button */}
           <div className="flex md:hidden items-center gap-2">
+            <ThemeToggle showText={false} />
             <Link
               to="/auth"
               className="px-3 py-1.5 rounded-lg bg-[#C8B4E8] text-[#252532] text-xs font-semibold"
@@ -118,6 +129,10 @@ export const Navbar: React.FC = () => {
             ))}
           </div>
           <div className="pt-3 border-t border-neutral-100 flex flex-col gap-2">
+            <div className="flex items-center justify-between py-1">
+              <span className="text-xs font-medium text-neutral-600">Theme</span>
+              <ThemeToggle />
+            </div>
             <Link
               to="/auth"
               state={{ mode: 'login' }}

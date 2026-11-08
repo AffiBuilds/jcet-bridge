@@ -55,7 +55,7 @@ export const InternshipsView: React.FC = () => {
       {appliedRole && (
         <div className="fixed bottom-5 right-5 z-50 bg-[#252532] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-xs sm:text-sm">
           <CheckCircle2 className="w-4 h-4 text-[#C8B4E8]" />
-          <span>Application forwarded to Training & Placement Cell for {appliedRole}</span>
+          <span>Application registered with Academic Internship Cell for {appliedRole}</span>
         </div>
       )}
 
@@ -65,7 +65,7 @@ export const InternshipsView: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             <span className="text-xs font-bold uppercase tracking-wider text-[#1b5e4f]">
-              VTU Training & Placement Cell
+              VTU Academic Internship Cell
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] mt-1">
@@ -167,7 +167,7 @@ export const InternshipsView: React.FC = () => {
                 </div>
                 <h4 className="font-bold text-[#252532]">Application Registered!</h4>
                 <p className="text-xs text-neutral-500">
-                  Transferred profile details to {selectedIntern.company} portal via JCET Training & Placement Cell.
+                  Transferred profile details to {selectedIntern.company} portal via JCET Academic Internship Cell.
                 </p>
               </div>
             ) : (

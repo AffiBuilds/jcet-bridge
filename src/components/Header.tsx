@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { CURRENT_STUDENT, ANNOUNCEMENTS } from '../data/mockData';
+import { ThemeToggle } from './ThemeToggle';
 
 interface HeaderProps {
   onMenuToggle: () => void;
@@ -80,6 +81,9 @@ export const Header: React.FC<HeaderProps> = ({
             <Sparkles className="w-3.5 h-3.5 text-[#7c51b0]" />
             <span>AI Helper</span>
           </button>
+
+          {/* Theme Toggle Button */}
+          <ThemeToggle />
 
           {/* Notifications Bell */}
           <div className="relative">

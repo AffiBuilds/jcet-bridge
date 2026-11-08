@@ -103,7 +103,7 @@ export interface Announcement {
   id: string;
   title: string;
   date: string;
-  category: 'Academics' | 'Examinations' | 'Placement' | 'Events' | 'Sports';
+  category: 'Academics' | 'Examinations' | 'Internships' | 'Events' | 'Sports';
   author: string;
   content: string;
   isUrgent?: boolean;

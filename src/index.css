@@ -8,6 +8,20 @@
     --color-pastel-yellow: #F8E7A9;
     --color-portal-bg: #F8F7FB;
     --color-portal-text: #252532;
+    --color-portal-card: #FFFFFF;
+    --color-portal-border: #E8DDF5;
+  }
+
+  html.dark,
+  html[data-theme="dark"] {
+    --color-lavender: #C8B4E8;
+    --color-soft-purple: #2F2646;
+    --color-mint: #153830;
+    --color-pastel-yellow: #3D3316;
+    --color-portal-bg: #13121C;
+    --color-portal-text: #F3F1FA;
+    --color-portal-card: #1E1D2B;
+    --color-portal-border: #35304C;
   }
 
   body {
@@ -15,10 +29,222 @@
     background-color: #F8F7FB;
     color: #252532;
     min-height: 100vh;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
-/* Custom scrollbar */
+/* ==========================================================================
+   DARK THEME SYSTEM (Extracted from JCET Lavender / Soft-Purple Palette)
+   ========================================================================== */
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #13121C !important;
+  color: #F3F1FA !important;
+}
+
+html.dark ::selection {
+  background-color: #4A3E6E !important;
+  color: #FFFFFF !important;
+}
+
+/* --- Dark Canvas & Layout Backgrounds --- */
+html.dark .bg-\[\#F8F7FB\],
+html.dark .bg-\[\#F8F7FB\]\/90,
+html.dark .bg-\[\#F8F7FB\]\/80,
+html.dark .bg-\[\#F8F7FB\]\/70,
+html.dark .bg-\[\#F8F7FB\]\/60,
+html.dark .bg-\[\#F8F7FB\]\/50,
+html.dark .bg-\[\#F8F7FB\]\/40 {
+  background-color: #13121C !important;
+}
+
+/* --- Card & Surface Backgrounds --- */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
+html.dark .bg-white\/60,
+html.dark .bg-white\/50,
+html.dark .bg-white\/40 {
+  background-color: #1E1D2B !important;
+}
+
+/* --- Sidebar & Footer Backgrounds --- */
+html.dark aside,
+html.dark aside.bg-white {
+  background-color: #181724 !important;
+}
+
+html.dark footer,
+html.dark footer.bg-white {
+  background-color: #151420 !important;
+}
+
+/* --- Borders (Derived from soft purple #E8DDF5) --- */
+html.dark .border-\[\#E8DDF5\],
+html.dark .border-\[\#E8DDF5\]\/80,
+html.dark .border-\[\#E8DDF5\]\/70,
+html.dark .border-\[\#E8DDF5\]\/60,
+html.dark .border-\[\#d6c4eb\],
+html.dark .border-neutral-100,
+html.dark .border-neutral-200,
+html.dark .border-neutral-50 {
+  border-color: #35304C !important;
+}
+
+/* --- Primary & Heading Typography --- */
+html.dark .text-\[\#252532\] {
+  color: #F3F1FA !important;
+}
+
+html.dark .text-neutral-900,
+html.dark .text-neutral-800,
+html.dark .text-neutral-700 {
+  color: #ECE9F6 !important;
+}
+
+html.dark .text-neutral-600,
+html.dark .text-neutral-500 {
+  color: #A6A0BC !important;
+}
+
+html.dark .text-neutral-400 {
+  color: #7E7896 !important;
+}
+
+/* --- Accent Purple Texts --- */
+html.dark .text-\[\#7c51b0\],
+html.dark .text-\[\#7C51B0\],
+html.dark .text-\[\#553b7d\],
+html.dark .text-\[\#5c378e\],
+html.dark .text-\[\#4d2c79\],
+html.dark .text-\[\#4A2E73\],
+html.dark .text-\[\#5D3A8E\],
+html.dark .text-\[\#845bb3\] {
+  color: #C8B4E8 !important;
+}
+
+/* --- Badges & Indicators (Extracted Palette) --- */
+html.dark .bg-\[\#E8DDF5\] {
+  background-color: #2F2646 !important;
+  color: #D7C6F2 !important;
+}
+html.dark .bg-\[\#E8DDF5\] * {
+  color: #D7C6F2 !important;
+}
+
+html.dark .bg-\[\#D5EBE5\] {
+  background-color: #153830 !important;
+  color: #8DE0C8 !important;
+}
+html.dark .bg-\[\#D5EBE5\] * {
+  color: #8DE0C8 !important;
+}
+
+html.dark .bg-\[\#F8E7A9\] {
+  background-color: #3C3218 !important;
+  color: #F8E7A9 !important;
+}
+html.dark .bg-\[\#F8E7A9\] * {
+  color: #F8E7A9 !important;
+}
+
+/* --- Primary Lavender Buttons --- */
+html.dark .bg-\[\#C8B4E8\] {
+  background-color: #C8B4E8 !important;
+  color: #181724 !important;
+}
+html.dark .bg-\[\#C8B4E8\] * {
+  color: #181724 !important;
+}
+html.dark .bg-\[\#C8B4E8\]:hover,
+html.dark .hover\:bg-\[\#bba0e4\]:hover,
+html.dark .hover\:bg-\[\#baa0e2\]:hover,
+html.dark .hover\:bg-\[\#b89fe0\]:hover {
+  background-color: #D6C4F0 !important;
+  color: #181724 !important;
+}
+
+/* --- Inputs, Selects & Form Controls --- */
+html.dark input[type="text"],
+html.dark input[type="password"],
+html.dark input[type="email"],
+html.dark input[type="search"],
+html.dark select,
+html.dark textarea {
+  background-color: #262438 !important;
+  color: #F3F1FA !important;
+  border-color: #38344F !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7E7896 !important;
+}
+
+html.dark select option {
+  background-color: #1E1D2B;
+  color: #F3F1FA;
+}
+
+/* --- Hover States in Dark Mode --- */
+html.dark .hover\:bg-\[\#F8F7FB\]:hover {
+  background-color: #262438 !important;
+}
+
+html.dark .hover\:bg-white:hover {
+  background-color: #2B2840 !important;
+}
+
+html.dark .hover\:text-\[\#252532\]:hover {
+  color: #FFFFFF !important;
+}
+
+html.dark .hover\:bg-\[\#E8DDF5\]:hover,
+html.dark .hover\:bg-\[\#E8DDF5\]\/40:hover,
+html.dark .hover\:bg-\[\#E8DDF5\]\/50:hover,
+html.dark .hover\:bg-\[\#E8DDF5\]\/60:hover {
+  background-color: #382F52 !important;
+}
+
+/* --- Chat Bubbles & Toast Notifications --- */
+html.dark .bg-\[\#252532\] {
+  background-color: #342F4B !important;
+  color: #FFFFFF !important;
+}
+
+/* --- Sticky Headers & Navbars --- */
+html.dark header {
+  background-color: rgba(19, 18, 28, 0.92) !important;
+  border-color: rgba(53, 48, 76, 0.8) !important;
+}
+
+/* --- Subtle Decorative Orbs in Dark Mode --- */
+html.dark .blur-3xl {
+  opacity: 0.25 !important;
+}
+
+/* --- Shadows & Modals in Dark Mode --- */
+html.dark .shadow-xs,
+html.dark .shadow-sm,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-xl {
+  box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.5) !important;
+}
+
+html.dark .bg-neutral-900\/40 {
+  background-color: rgba(5, 5, 10, 0.75) !important;
+}
+
+/* ==========================================================================
+   SCROLLBAR STYLES
+   ========================================================================== */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -32,4 +258,14 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #bbaed9;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #13121C;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #35304C;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #4E466E;
 }

@@ -16,19 +16,70 @@ import {
   Briefcase,
   TrendingUp,
   ChevronDown,
+  Bot,
+  Zap,
+  CheckCircle2,
+  Lock,
 } from 'lucide-react';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { FloatingChatbot } from '../components/FloatingChatbot';
+import { useAuth } from '../context/AuthContext';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchVal, setSearchVal] = useState('');
   const [langDropdown, setLangDropdown] = useState(false);
 
+  const handleProtectedAction = (targetPath: string, featureTitle?: string) => {
+    if (isAuthenticated) {
+      navigate(targetPath);
+    } else {
+      navigate('/auth', {
+        state: {
+          mode: 'login',
+          from: targetPath,
+          authRequiredMessage: `Login Required: Please sign in to access ${featureTitle || 'this module'}.`,
+        },
+      });
+    }
+  };
+
+  const handleNavClick = (e: React.MouseEvent, link: { label: string; href: string; protectedPath?: string }) => {
+    e.preventDefault();
+    if (link.label === 'Home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (!isAuthenticated) {
+      const targetPath = link.protectedPath || '/dashboard';
+      navigate('/auth', {
+        state: {
+          mode: 'login',
+          from: targetPath,
+          authRequiredMessage: `Login Required: Please sign in to access ${link.label}.`,
+        },
+      });
+    } else {
+      if (link.protectedPath) {
+        navigate(link.protectedPath);
+      } else {
+        const el = document.querySelector(link.href);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    }
+  };
+
   const navLinks = [
     { label: 'Home', href: '#home' },
-    { label: 'Features', href: '#features' },
-    { label: 'About', href: '#about' },
-    { label: 'Contact', href: '#contact' },
+    { label: 'Chatbot Overview', href: '#chatbot-overview', protectedPath: '/dashboard/ai-assistant' },
+    { label: 'Features', href: '#features', protectedPath: '/dashboard' },
+    { label: 'About', href: '#about', protectedPath: '/dashboard' },
+    { label: 'Contact', href: '#contact', protectedPath: '/dashboard' },
   ];
 
   const features = [
@@ -64,7 +115,7 @@ export const LandingPage: React.FC = () => {
     },
     {
       title: 'Internship Opportunities',
-      desc: 'Curated verified VTU-compliant industrial internships, placement cell alerts, and incubator fellowships tailored to your branch.',
+      desc: 'Curated verified VTU-compliant industrial internships and incubator fellowships tailored to your branch.',
       icon: Briefcase,
       to: '/dashboard/internships',
     },
@@ -109,13 +160,13 @@ export const LandingPage: React.FC = () => {
               {/* Primary links */}
               <nav className="flex items-center gap-6 text-sm font-semibold text-[#252532]">
                 {navLinks.map((link) => (
-                  <a
+                  <button
                     key={link.label}
-                    href={link.href}
-                    className="hover:text-[#7C51B0] transition-colors"
+                    onClick={(e) => handleNavClick(e, link)}
+                    className="hover:text-[#7C51B0] transition-colors cursor-pointer text-sm font-semibold"
                   >
                     {link.label}
-                  </a>
+                  </button>
                 ))}
               </nav>
 
@@ -126,6 +177,11 @@ export const LandingPage: React.FC = () => {
                   type="text"
                   value={searchVal}
                   onChange={(e) => setSearchVal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleProtectedAction('/dashboard/resources', 'Resource Search');
+                    }
+                  }}
                   placeholder="Search"
                   className="pl-9 pr-4 py-2 w-48 rounded-full bg-[#F8F7FB] border border-[#E8DDF5] text-xs text-[#252532] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#C8B4E8] focus:bg-white transition-all"
                 />
@@ -160,6 +216,24 @@ export const LandingPage: React.FC = () => {
                 )}
               </div>
 
+              {/* Theme Switcher Button */}
+              <ThemeToggle />
+
+              {/* Chatbot Overview Link beside Login */}
+              <button
+                onClick={(e) =>
+                  handleNavClick(e, {
+                    label: 'Chatbot Overview',
+                    href: '#chatbot-overview',
+                    protectedPath: '/dashboard/ai-assistant',
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E8DDF5] hover:bg-[#dfd0f1] text-[#553b7d] text-xs font-bold transition-all shadow-2xs hover:scale-105 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#7C51B0]" />
+                <span>Chatbot Overview</span>
+              </button>
+
               {/* Login link */}
               <Link
                 to="/auth"
@@ -180,7 +254,7 @@ export const LandingPage: React.FC = () => {
 
               {/* Moodle 3x3 grid launcher icon */}
               <div
-                onClick={() => navigate('/dashboard')}
+                onClick={() => handleProtectedAction('/dashboard', 'Academic Modules')}
                 title="JCET Academic Modules"
                 className="p-1.5 text-neutral-600 hover:text-[#7C51B0] cursor-pointer"
               >
@@ -200,6 +274,20 @@ export const LandingPage: React.FC = () => {
 
             {/* Mobile menu toggle */}
             <div className="flex lg:hidden items-center gap-2">
+              <ThemeToggle showText={false} />
+              <button
+                onClick={(e) =>
+                  handleNavClick(e, {
+                    label: 'Chatbot Overview',
+                    href: '#chatbot-overview',
+                    protectedPath: '/dashboard/ai-assistant',
+                  })
+                }
+                className="text-xs font-bold px-2.5 py-1.5 rounded-full bg-[#E8DDF5] text-[#553b7d] flex items-center gap-1 cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3 text-[#7C51B0]" />
+                <span className="hidden sm:inline">Chatbot</span>
+              </button>
               <Link
                 to="/auth"
                 className="text-xs font-bold px-3 py-1.5 rounded-full bg-[#C8B4E8] text-[#252532]"
@@ -222,14 +310,16 @@ export const LandingPage: React.FC = () => {
         {mobileMenuOpen && (
           <div className="lg:hidden border-t border-[#E8DDF5] bg-white px-5 py-4 space-y-3">
             {navLinks.map((link) => (
-              <a
+              <button
                 key={link.label}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="block text-sm font-semibold text-[#252532]"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  handleNavClick(e, link);
+                }}
+                className="block w-full text-left text-sm font-semibold text-[#252532] py-1 cursor-pointer"
               >
                 {link.label}
-              </a>
+              </button>
             ))}
             <div className="pt-3 border-t border-[#E8DDF5] flex gap-2">
               <Link
@@ -266,13 +356,13 @@ export const LandingPage: React.FC = () => {
             </h3>
             <p className="text-xs sm:text-sm text-neutral-600 mt-1 flex items-center gap-1.5 flex-wrap">
               <span>Learn more about course modules, IA question papers, and resources at</span>
-              <Link
-                to="/dashboard/resources"
-                className="text-[#7C51B0] font-semibold underline underline-offset-2 inline-flex items-center gap-1 hover:text-[#5D3A8E]"
+              <button
+                onClick={() => handleProtectedAction('/dashboard/resources', 'Academic Resources')}
+                className="text-[#7C51B0] font-semibold underline underline-offset-2 inline-flex items-center gap-1 hover:text-[#5D3A8E] cursor-pointer"
               >
                 <span>JCET-Bridge.ac.in</span>
                 <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
+              </button>
             </p>
           </div>
 
@@ -345,17 +435,17 @@ export const LandingPage: React.FC = () => {
 
           </div>
 
-          {/* Right Column: Exact Curved Hero Graphic with College Atrium Crowd Photo (Pastel Lavender Arc) */}
+          {/* Right Column: Hero Graphic with JCET Bridge Campus Photo */}
           <div className="lg:col-span-7 flex flex-col items-end relative">
-            <div className="w-full max-w-[800px] overflow-hidden rounded-l-[140px] rounded-r-3xl shadow-sm border border-[#E8DDF5] bg-[#E8DDF5] relative group">
+            <div className="w-full max-w-[800px] overflow-hidden rounded-3xl shadow-lg border border-[#E8DDF5] bg-white relative group">
               <img
-                src="/moodle-hero-graphic.png"
-                alt="JCET Campus Community"
-                className="w-full h-auto object-cover object-center"
+                src="/jcet-hero.jpg"
+                alt="JCET Bridge Campus Community"
+                className="w-full h-auto object-cover object-center transform group-hover:scale-[1.02] transition-transform duration-300"
               />
             </div>
 
-            {/* Statistics Placement (Exact placement below the image as in Moodle screenshot) */}
+            {/* Academic Statistics Below Hero Banner */}
             <div className="w-full max-w-[800px] pt-6 flex flex-wrap items-center justify-between gap-4">
               
               <div className="flex items-center gap-8 sm:gap-12 flex-wrap">
@@ -410,7 +500,7 @@ export const LandingPage: React.FC = () => {
               {/* Help button '?' in light square (as seen in Moodle screenshot bottom right) */}
               <div
                 title="JCET Academic Helpdesk"
-                onClick={() => navigate('/dashboard/ai-assistant')}
+                onClick={() => handleProtectedAction('/dashboard/ai-assistant', 'JCET Academic AI')}
                 className="w-9 h-9 rounded-xl bg-[#E8DDF5] hover:bg-[#C8B4E8] text-[#4A2E73] flex items-center justify-center cursor-pointer transition-colors shadow-2xs font-bold text-sm"
               >
                 ?
@@ -418,6 +508,187 @@ export const LandingPage: React.FC = () => {
 
             </div>
 
+          </div>
+
+        </section>
+
+        {/* 3. CHATBOT OVERVIEW (Casual, Relatable Student Guide to the AI Assistant) */}
+        <section id="chatbot-overview" className="p-8 sm:p-12 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs space-y-8 my-8 relative overflow-hidden">
+          
+          {/* Subtle Ambient Glow */}
+          <div className="absolute top-0 right-0 w-80 h-80 bg-[#E8DDF5]/40 rounded-full blur-3xl pointer-events-none -z-0" />
+          <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#C8B4E8]/20 rounded-full blur-3xl pointer-events-none -z-0" />
+
+          {/* Section Header in Casual Tone */}
+          <div className="max-w-3xl space-y-3 relative z-10">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#E8DDF5] text-xs font-bold text-[#553b7d]">
+              <Sparkles className="w-3.5 h-3.5 text-[#7C51B0]" />
+              <span>JCET Academic AI Assistant • Student Lowdown</span>
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-[#252532] font-['Space_Grotesk'] tracking-tight">
+              Meet Your 24/7 JCET Study Buddy <br className="hidden sm:inline" />
+              <span className="text-[#7C51B0]">(Because Exams Don't Wait for Office Hours)</span>
+            </h2>
+            <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+              Ever sat at 2 AM the night before an IA test staring at a 90-page VTU PDF thinking, 
+              <strong className="text-[#252532]"> "Bro, what does this even mean?"</strong> That’s exactly why we built the JCET Academic AI. 
+              No generic fluff, no robotic lectures—just instant, straight-to-the-point answers tailored to your semester syllabus.
+            </p>
+          </div>
+
+          {/* Why Are We Using This? (3 Quick Reasons) */}
+          <div className="relative z-10">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-mono">
+              Why Are We Even Using This?
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-5 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-[#E8DDF5] text-[#7C51B0] flex items-center justify-center font-bold text-sm">
+                  🌙
+                </div>
+                <h4 className="font-bold text-[#252532] text-sm">Zero Judgment at Midnight</h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Professors and college toppers are asleep before exam day. Ask whatever question you have—no matter how basic or silly—without feeling shy.
+                </p>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-[#D5EBE5]/50 border border-[#E8DDF5] space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-[#D5EBE5] text-[#1b5e4f] flex items-center justify-center font-bold text-sm">
+                  🎓
+                </div>
+                <h4 className="font-bold text-[#252532] text-sm">Tuned for VTU 2022 Scheme</h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Generic ChatGPT answers with American university curriculum. Our bot is indexed with JCET's 6th Sem B.E. scheme, module blueprints, and Course Outcomes (CO-PO).
+                </p>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-[#F8E7A9]/40 border border-[#E8DDF5] space-y-2">
+                <div className="w-9 h-9 rounded-xl bg-[#F8E7A9] text-[#705809] flex items-center justify-center font-bold text-sm">
+                  ⚡
+                </div>
+                <h4 className="font-bold text-[#252532] text-sm">No More WhatsApp Scavenging</h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Stop digging through 1,500 unread messages in five class groups just to find one formula or module notes link.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* What All Can This Bot Actually Do? */}
+          <div className="relative z-10 space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-mono">
+              What All Can It Do For You?
+            </h3>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              
+              {/* Capability 1: Summarize */}
+              <div className="p-5 rounded-2xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] transition-all hover:shadow-xs group space-y-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#E8DDF5] text-[#553b7d] flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <h4 className="font-bold text-sm text-[#252532]">
+                  1. Summarize 80-Page Notes in Seconds
+                </h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Turn massive PPTs and textbook units into clean 5-minute study cheatsheets with bullet points, formulas, and 2-mark definitions.
+                </p>
+              </div>
+
+              {/* Capability 2: Step-by-Step Algorithms */}
+              <div className="p-5 rounded-2xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] transition-all hover:shadow-xs group space-y-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#D5EBE5] text-[#1b5e4f] flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <h4 className="font-bold text-sm text-[#252532]">
+                  2. Break Down Hard Algorithms
+                </h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Stuck on Dijkstra's, Bellman-Ford, or dynamic programming? Ask for a plain-English explanation with trace tables and dry-runs.
+                </p>
+              </div>
+
+              {/* Capability 3: IA Blueprints */}
+              <div className="p-5 rounded-2xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] transition-all hover:shadow-xs group space-y-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#F8E7A9] text-[#705809] flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <h4 className="font-bold text-sm text-[#252532]">
+                  3. IA Exam Blueprint & Step Marks
+                </h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Find out which questions frequently repeat in IA-1, IA-2, and sem exams, plus how to structure answers to lock in full 8-mark scores.
+                </p>
+              </div>
+
+              {/* Capability 4: SGPA / CGPA */}
+              <div className="p-5 rounded-2xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] transition-all hover:shadow-xs group space-y-2.5">
+                <div className="w-10 h-10 rounded-xl bg-[#E8DDF5] text-[#553b7d] flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <TrendingUp className="w-5 h-5" />
+                </div>
+                <h4 className="font-bold text-sm text-[#252532]">
+                  4. SGPA Calculations & Grade Strategy
+                </h4>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Calculate what grade you need in that 4-credit Math or OS course to keep your CGPA above 8.5 without guessing.
+                </p>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Whatever Questions a Student May Ask... (Sample Prompts) */}
+          <div className="p-6 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] space-y-3 relative z-10">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-[#7C51B0]" />
+                <h4 className="font-bold text-sm text-[#252532]">
+                  Real Questions JCET Students Ask Our Bot:
+                </h4>
+              </div>
+              <span className="text-[11px] text-neutral-500">
+                Click any prompt to test it live!
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                "Explain Dijkstra's Algorithm step-by-step for IA-2",
+                "Summarize Computer Networks Module 3 in 5 key takeaways",
+                "How to calculate VTU SGPA from credits & grades?",
+                "Show tips for Agile Sprint Planning Assignment",
+                "What diagrams fetch full marks for an 8-mark question?",
+                "Give me a 5-minute cheatsheet on Software Testing",
+              ].map((samplePrompt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleProtectedAction('/dashboard/ai-assistant', 'JCET AI Assistant')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] hover:bg-[#E8DDF5]/50 text-xs text-[#252532] font-medium transition-colors cursor-pointer text-left shadow-2xs"
+                >
+                  <Sparkles className="w-3 h-3 text-[#7C51B0] shrink-0" />
+                  <span>{samplePrompt}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Quick CTA strip */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-neutral-100 relative z-10">
+            <div className="flex items-center gap-2 text-xs text-neutral-500">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Available to all registered JCET students • 2022 Scheme VTU Knowledge Base</span>
+            </div>
+
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <button
+                onClick={() => handleProtectedAction('/dashboard/ai-assistant', 'JCET AI Assistant')}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#C8B4E8] hover:bg-[#B89FE0] text-[#252532] text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Try the AI Chatbot Now</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
         </section>
@@ -440,7 +711,8 @@ export const LandingPage: React.FC = () => {
             {features.map((feat) => (
               <div
                 key={feat.title}
-                className="p-6 rounded-2xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] hover:shadow-md transition-all flex flex-col justify-between group"
+                onClick={() => handleProtectedAction(feat.to, feat.title)}
+                className="p-6 rounded-2xl bg-white border border-[#E8DDF5] hover:border-[#C8B4E8] hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
               >
                 <div>
                   <div className="w-11 h-11 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] text-[#7C51B0] flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
@@ -455,7 +727,10 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-[#E8DDF5]/60 flex items-center justify-between text-xs font-bold text-[#7C51B0]">
-                  <span>Explore Module</span>
+                  <span className="flex items-center gap-1.5">
+                    {!isAuthenticated && <Lock className="w-3.5 h-3.5 text-[#7C51B0]" />}
+                    <span>{isAuthenticated ? 'Open Module' : 'Sign in to Access'}</span>
+                  </span>
                   <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
@@ -482,6 +757,16 @@ export const LandingPage: React.FC = () => {
                 <span className="px-3 py-1.5 rounded-full bg-[#F8F7FB] border border-[#E8DDF5]">VTU 2022 Scheme</span>
                 <span className="px-3 py-1.5 rounded-full bg-[#F8F7FB] border border-[#E8DDF5]">AICTE Approved</span>
                 <span className="px-3 py-1.5 rounded-full bg-[#F8F7FB] border border-[#E8DDF5]">JGI Group of Institutions</span>
+              </div>
+              <div className="pt-3">
+                <button
+                  onClick={() => handleProtectedAction('/dashboard', 'JCET Institutional Records')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E8DDF5] hover:bg-[#dfd0f1] text-[#553b7d] text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                >
+                  {!isAuthenticated && <Lock className="w-3.5 h-3.5" />}
+                  <span>{isAuthenticated ? 'View Portal Records' : 'Sign In to Access Student Records'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
@@ -679,11 +964,24 @@ export const LandingPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-6">
             <Link to="/auth" className="hover:text-[#7C51B0]">Student Login</Link>
-            <Link to="/dashboard/resources" className="hover:text-[#7C51B0]">Academic Resources</Link>
-            <Link to="/dashboard" className="hover:text-[#7C51B0]">Dashboard Demo</Link>
+            <button
+              onClick={() => handleProtectedAction('/dashboard/resources', 'Academic Resources')}
+              className="hover:text-[#7C51B0] cursor-pointer"
+            >
+              Academic Resources
+            </button>
+            <button
+              onClick={() => handleProtectedAction('/dashboard', 'Student Dashboard')}
+              className="hover:text-[#7C51B0] cursor-pointer"
+            >
+              Portal Modules
+            </button>
           </div>
         </div>
       </footer>
+
+      {/* Floating Chatbot Widget on Home Page */}
+      <FloatingChatbot isInside={false} />
 
     </div>
   );

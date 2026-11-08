@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
 import { Header } from '../components/Header';
+import { FloatingChatbot } from '../components/FloatingChatbot';
 
 export interface DashboardContextType {
   searchQuery: string;
@@ -34,6 +35,9 @@ export const DashboardLayout: React.FC = () => {
           {/* Provide search query context to child views */}
           <Outlet context={{ searchQuery, setSearchQuery }} />
         </main>
+
+        {/* Global Chatbot Floating Icon Inside Dashboard */}
+        <FloatingChatbot isInside={true} />
       </div>
     </div>
   );

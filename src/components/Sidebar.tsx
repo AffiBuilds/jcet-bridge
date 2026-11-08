@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CURRENT_STUDENT } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -32,10 +33,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   unreadAnnouncementsCount = 2,
 }) => {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const handleLogout = () => {
-    // In our prototype, route cleanly back to login page
-    navigate('/auth');
+    logout();
+    navigate('/auth', { state: { mode: 'login' } });
   };
 
   const menuItems = [
