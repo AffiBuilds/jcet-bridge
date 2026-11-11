@@ -17,7 +17,6 @@ import { AssignmentsView } from './pages/AssignmentsView';
 import { IaPapersView } from './pages/IaPapersView';
 import { TrackRecordView } from './pages/TrackRecordView';
 import { AiAssistantView } from './pages/AiAssistantView';
-import { InternshipsView } from './pages/InternshipsView';
 import { AnnouncementsView } from './pages/AnnouncementsView';
 import { SettingsView } from './pages/SettingsView';
 
@@ -48,7 +47,6 @@ export default function App() {
               <Route path="ia-papers" element={<IaPapersView />} />
               <Route path="track-record" element={<TrackRecordView />} />
               <Route path="ai-assistant" element={<AiAssistantView />} />
-              <Route path="internships" element={<InternshipsView />} />
               <Route path="announcements" element={<AnnouncementsView />} />
               <Route path="settings" element={<SettingsView />} />
             </Route>

@@ -142,6 +142,8 @@ export const AuthPage: React.FC = () => {
                 <img
                   src="/jcet-official-logo.png"
                   alt="JCET Logo"
+                  loading="lazy"
+                  decoding="async"
                   className="w-10 h-10 object-contain shrink-0"
                 />
                 <div>
@@ -491,6 +493,8 @@ export const AuthPage: React.FC = () => {
               <img
                 src="/login-illustration.png"
                 alt="Student Portal Illustration"
+                loading="lazy"
+                decoding="async"
                 className="w-full max-w-[420px] object-contain drop-shadow-md"
               />
             </div>

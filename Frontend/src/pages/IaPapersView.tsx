@@ -13,6 +13,7 @@ import {
 import { IA_PAPERS } from '../data/mockData';
 import { IaPaper } from '../types';
 import { Modal } from '../components/Modal';
+import { lazyDownloadResource } from '../utils/lazyDownload';
 
 export const IaPapersView: React.FC = () => {
   const { searchQuery } = useOutletContext<{ searchQuery: string }>();
@@ -30,7 +31,14 @@ export const IaPapersView: React.FC = () => {
     return matchesSearch && matchesScheme && matchesIaType;
   });
 
-  const handleDownloadPaper = (paper: IaPaper) => {
+  const handleDownloadPaper = async (paper: IaPaper) => {
+    // Lazy on-demand download
+    await lazyDownloadResource({
+      id: paper.id,
+      title: `${paper.subjectName}_${paper.iaType}_${paper.academicYear}`,
+      fileSize: paper.fileSize,
+      format: 'pdf',
+    });
     setToastMsg(`Downloaded ${paper.iaType} Question Paper: ${paper.subjectCode}`);
     setTimeout(() => setToastMsg(null), 3000);
   };

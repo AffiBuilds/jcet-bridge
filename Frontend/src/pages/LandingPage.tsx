@@ -13,7 +13,7 @@ import {
   FileText,
   ClipboardList,
   Sparkles,
-  Briefcase,
+  Bell,
   TrendingUp,
   ChevronDown,
   Bot,
@@ -114,10 +114,10 @@ export const LandingPage: React.FC = () => {
       to: '/dashboard/ai-assistant',
     },
     {
-      title: 'Internship Opportunities',
-      desc: 'Curated verified VTU-compliant industrial internships and incubator fellowships tailored to your branch.',
-      icon: Briefcase,
-      to: '/dashboard/internships',
+      title: 'WhatsApp & Calendar Alerts',
+      desc: 'Receive automated attendance threshold alerts, exam timetable updates on WhatsApp, and sync assignment deadlines to Google Calendar.',
+      icon: Bell,
+      to: '/dashboard',
     },
   ];
 
@@ -134,6 +134,8 @@ export const LandingPage: React.FC = () => {
               <img
                 src="/jcet-official-logo.png"
                 alt="Jain College of Engineering & Technology"
+                loading="lazy"
+                decoding="async"
                 className="h-11 w-11 object-contain drop-shadow-xs transition-transform group-hover:scale-105"
               />
               <div className="flex flex-col">
@@ -373,6 +375,8 @@ export const LandingPage: React.FC = () => {
                 <img
                   src="/jcet-official-logo.png"
                   alt="JCET"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -441,6 +445,8 @@ export const LandingPage: React.FC = () => {
               <img
                 src="/jcet-hero.jpg"
                 alt="JCET Bridge Campus Community"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-auto object-cover object-center transform group-hover:scale-[1.02] transition-transform duration-300"
               />
             </div>
@@ -774,6 +780,8 @@ export const LandingPage: React.FC = () => {
               <img
                 src="/jcet-official-logo.png"
                 alt="JGI Logo"
+                loading="lazy"
+                decoding="async"
                 className="w-20 h-20 object-contain mb-3"
               />
               <div className="font-bold text-sm text-[#252532]">
@@ -956,6 +964,8 @@ export const LandingPage: React.FC = () => {
             <img
               src="/jcet-official-logo.png"
               alt="JCET"
+              loading="lazy"
+              decoding="async"
               className="w-5 h-5 object-contain"
             />
             <span>

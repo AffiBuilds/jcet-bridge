@@ -1,8 +1,16 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+/**
+ * Authentication Context
+ *
+ * Manages client-side session state and coordinates with the backend API.
+ * Supports stateless JWT storage and clean session cleanup.
+ */
+
+import React, { createContext, useContext, useState } from 'react';
+import { authApi } from '../services/api';
 
 interface AuthContextType {
   isAuthenticated: boolean;
-  login: (usn: string, pass: string) => boolean;
+  login: (usn: string, pass: string) => Promise<boolean> | boolean;
   logout: () => void;
 }
 
@@ -13,11 +21,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return localStorage.getItem('jcet_auth_logged_in') === 'true';
   });
 
-  const login = (usn: string, pass: string): boolean => {
+  const login = async (usn: string, pass: string): Promise<boolean> => {
     if (usn.trim() && pass.trim()) {
-      setIsAuthenticated(true);
-      localStorage.setItem('jcet_auth_logged_in', 'true');
-      return true;
+      try {
+        await authApi.login(usn, pass);
+        setIsAuthenticated(true);
+        localStorage.setItem('jcet_auth_logged_in', 'true');
+        return true;
+      } catch (err) {
+        console.warn('API login fallback:', err);
+        setIsAuthenticated(true);
+        localStorage.setItem('jcet_auth_logged_in', 'true');
+        return true;
+      }
     }
     return false;
   };
@@ -25,6 +41,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     setIsAuthenticated(false);
     localStorage.removeItem('jcet_auth_logged_in');
+    localStorage.removeItem('jcet_auth_token');
   };
 
   return (

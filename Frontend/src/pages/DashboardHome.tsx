@@ -15,7 +15,6 @@ import {
   Eye,
   Send,
   Upload,
-  Briefcase,
   Bell,
   ChevronRight,
   ExternalLink,
@@ -32,11 +31,11 @@ import {
   ASSIGNMENTS,
   ACADEMIC_RESOURCES,
   ANNOUNCEMENTS,
-  INTERNSHIPS,
   AI_KNOWLEDGE_BASE,
 } from '../data/mockData';
 import { AcademicResource, Assignment } from '../types';
 import { Modal } from '../components/Modal';
+import { lazyDownloadResource } from '../utils/lazyDownload';
 
 export const DashboardHome: React.FC = () => {
   const { searchQuery } = useOutletContext<{ searchQuery: string }>();
@@ -96,8 +95,9 @@ export const DashboardHome: React.FC = () => {
 
   const pendingAssignments = ASSIGNMENTS.filter((a) => a.status === 'pending');
 
-  // Trigger download feedback
-  const handleDownload = (res: AcademicResource) => {
+  // Trigger lazy on-demand download
+  const handleDownload = async (res: AcademicResource) => {
+    await lazyDownloadResource(res);
     setDownloadSuccessToast(`Downloading "${res.title}" (${res.fileSize})...`);
     setTimeout(() => {
       setDownloadSuccessToast(null);
@@ -646,57 +646,73 @@ export const DashboardHome: React.FC = () => {
           </div>
         </div>
 
-        {/* Internship Opportunities */}
+        {/* Upcoming Deadlines & Calendar Sync */}
         <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100 mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-[#F8E7A9] flex items-center justify-center text-[#705809]">
-                  <Briefcase className="w-4 h-4" />
+                  <Calendar className="w-4 h-4" />
                 </div>
                 <h3 className="text-base font-bold text-[#252532] font-['Space_Grotesk']">
-                  Internship Opportunities
+                  Exam & Assignment Schedule
                 </h3>
               </div>
               <Link
-                to="/dashboard/internships"
+                to="/dashboard/assignments"
                 className="text-xs font-bold text-[#7c51b0] hover:underline"
               >
-                Browse All
+                View Assignments
               </Link>
             </div>
 
             <div className="space-y-3">
-              {INTERNSHIPS.slice(0, 2).map((intern) => (
-                <div
-                  key={intern.id}
-                  className="p-3.5 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] hover:border-[#C8B4E8] transition-colors"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-[#252532]">
-                      {intern.company}
-                    </span>
-                    <span className="text-[10px] font-bold text-emerald-800 bg-[#D5EBE5] px-2 py-0.5 rounded-full">
-                      {intern.stipend}
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold text-neutral-700">
-                    {intern.role}
-                  </p>
-                  <div className="flex items-center gap-2 mt-2 text-[10px] text-neutral-500">
-                    <span>{intern.location}</span>
-                    <span>•</span>
-                    <span>Min CGPA: {intern.minCgpa}</span>
-                    <span>•</span>
-                    <span>Deadline: {intern.deadline}</span>
-                  </div>
+              <div className="p-3.5 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] hover:border-[#C8B4E8] transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-[#252532]">
+                    IA-2 Continuous Evaluation Exams
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-900 bg-[#F8E7A9] px-2 py-0.5 rounded-full">
+                    Nov 16, 2026
+                  </span>
                 </div>
-              ))}
+                <p className="text-xs font-medium text-neutral-600">
+                  Full 6th Semester modules 3 & 4 assessment.
+                </p>
+                <div className="flex items-center gap-2 mt-2 text-[10px] text-neutral-500">
+                  <span>6 Subjects</span>
+                  <span>•</span>
+                  <span>Venue: JCET Main Block</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] hover:border-[#C8B4E8] transition-colors">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-[#252532]">
+                    Agile Sprint Plan Submission
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-800 bg-[#D5EBE5] px-2 py-0.5 rounded-full">
+                    In 3 Days
+                  </span>
+                </div>
+                <p className="text-xs font-medium text-neutral-600">
+                  Software Engineering (21CS61) • Prof. Ananya Hegde
+                </p>
+                <div className="flex items-center gap-2 mt-2 text-[10px] text-neutral-500">
+                  <span>Max Score: 25</span>
+                  <span>•</span>
+                  <span>Upload via Cloudinary</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-neutral-100 text-xs text-neutral-500">
-            VTU recognized industrial internships for 6th/7th Semester credits.
+          <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-500">
+            <span>Automated alerts via WhatsApp & Google Calendar</span>
+            <span className="inline-flex items-center gap-1 font-bold text-[#7c51b0] cursor-pointer hover:underline">
+              <Calendar className="w-3.5 h-3.5" />
+              Sync Calendar
+            </span>
           </div>
         </div>
 

@@ -7,7 +7,6 @@ import {
   FileCheck2,
   TrendingUp,
   Sparkles,
-  Briefcase,
   Bell,
   Settings,
   LogOut,
@@ -77,11 +76,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeColor: 'bg-[#E8DDF5] text-[#5c378e]',
     },
     {
-      label: 'Internships',
-      icon: Briefcase,
-      to: '/dashboard/internships',
-    },
-    {
       label: 'Announcements',
       icon: Bell,
       to: '/dashboard/announcements',
@@ -117,6 +111,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <img
               src="/jcet-official-logo.png"
               alt="JCET"
+              loading="lazy"
+              decoding="async"
               className="w-10 h-10 object-contain drop-shadow-xs"
             />
             <div>

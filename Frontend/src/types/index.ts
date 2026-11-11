@@ -84,26 +84,11 @@ export interface IaPaper {
   hasSolutionKey: boolean;
 }
 
-export interface Internship {
-  id: string;
-  company: string;
-  role: string;
-  location: string;
-  type: 'Full-time' | 'Remote' | 'Hybrid';
-  stipend: string;
-  duration: string;
-  deadline: string;
-  eligibleBranches: string[];
-  minCgpa: number;
-  skills: string[];
-  applied?: boolean;
-}
-
 export interface Announcement {
   id: string;
   title: string;
   date: string;
-  category: 'Academics' | 'Examinations' | 'Internships' | 'Events' | 'Sports';
+  category: 'Academics' | 'Examinations' | 'Events' | 'Sports';
   author: string;
   content: string;
   isUrgent?: boolean;

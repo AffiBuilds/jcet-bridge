@@ -14,6 +14,7 @@ import {
 import { ACADEMIC_RESOURCES } from '../data/mockData';
 import { AcademicResource } from '../types';
 import { Modal } from '../components/Modal';
+import { lazyDownloadResource } from '../utils/lazyDownload';
 
 export const ResourcesView: React.FC = () => {
   const { searchQuery } = useOutletContext<{ searchQuery: string }>();
@@ -33,7 +34,9 @@ export const ResourcesView: React.FC = () => {
     return matchesSearch && matchesType;
   });
 
-  const handleDownload = (res: AcademicResource) => {
+  const handleDownload = async (res: AcademicResource) => {
+    // Lazy on-demand download to prevent client memory bloat
+    await lazyDownloadResource(res);
     setToastMsg(`Downloaded "${res.title}" (${res.fileSize})`);
     setTimeout(() => setToastMsg(null), 3000);
   };
