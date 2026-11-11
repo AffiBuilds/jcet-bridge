@@ -1,0 +1,234 @@
+// ==============================================================================
+// JCET Bridge Academic Portal - Prisma Database Schema
+// Optimized for PostgreSQL and High-Concurrency Traffic (3,000+ simultaneous users)
+// ==============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------------------------
+// 1. User & Authentication Model
+// Indexed by USN and Email for sub-millisecond lookups during 3,000-user sign-ins
+// ------------------------------------------------------------------------------
+model User {
+  id                    String   @id @default(cuid())
+  usnOrId               String   @unique // e.g. "2JC22CS045" for students or "JCET-FAC-108" for faculty
+  email                 String   @unique
+  passwordHash          String
+  name                  String
+  role                  String   @default("student") // "student" | "faculty" | "admin"
+  phone                 String?  // WhatsApp phone number with country code (e.g. "+919876543210")
+  whatsappAlertsEnabled Boolean  @default(true)
+  department            String   // e.g. "Computer Science & Engineering"
+  semester              Int?     // 1 to 8
+  section               String?  // e.g. "A", "B", "C"
+  avatarUrl             String?
+  verified              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relationships
+  attendances           Attendance[]
+  iaScores              IaScore[]
+  assignmentSubmissions AssignmentSubmission[]
+  uploadedResources     Resource[]
+
+  @@index([usnOrId])
+  @@index([email])
+  @@map("users")
+}
+
+// ------------------------------------------------------------------------------
+// 2. Attendance Model
+// Tracks subject-wise attendance statistics for each student
+// ------------------------------------------------------------------------------
+model Attendance {
+  id          String   @id @default(cuid())
+  userId      String
+  subjectCode String   // e.g. "21CS61"
+  subjectName String   // e.g. "Software Engineering & Agile"
+  facultyName String   // e.g. "Prof. Ananya Hegde"
+  attended    Int      // Classes attended
+  total       Int      // Total classes held
+  percentage  Float    // (attended / total) * 100
+  status      String   // "safe" (>=85%), "warning" (75-84%), "critical" (<75%)
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([subjectCode])
+  @@map("attendances")
+}
+
+// ------------------------------------------------------------------------------
+// 3. Continuous Internal Evaluation (IA Scores) Model
+// Tracks IA-1, IA-2, and IA-3 test performance trends
+// ------------------------------------------------------------------------------
+model IaScore {
+  id          String   @id @default(cuid())
+  userId      String
+  subjectCode String   // e.g. "21CS61"
+  subjectName String
+  ia1         Float    // IA-1 marks (out of 30)
+  ia2         Float    // IA-2 marks (out of 30)
+  ia3         Float?   // IA-3 marks (optional / improvement)
+  maxMarks    Float    @default(30)
+  average     Float    // Best of 2 or average
+  trend       String   // "up" | "steady" | "down"
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([subjectCode])
+  @@map("ia_scores")
+}
+
+// ------------------------------------------------------------------------------
+// 4. Assignments Model
+// Coursework assignments posted by professors
+// ------------------------------------------------------------------------------
+model Assignment {
+  id                   String   @id @default(cuid())
+  title                String
+  subjectCode          String
+  subjectName          String
+  professor            String
+  dueDate              DateTime
+  priority             String   @default("Medium") // "High" | "Medium" | "Low"
+  maxScore             Int      @default(25)
+  description          String
+  attachedFileUrl      String?  // Cloudinary document URL
+  attachedFilePublicId String?  // Cloudinary public ID for deletion/management
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  submissions AssignmentSubmission[]
+
+  @@index([subjectCode])
+  @@index([dueDate])
+  @@map("assignments")
+}
+
+// ------------------------------------------------------------------------------
+// 5. Assignment Submissions Model
+// Student submissions with Cloudinary file storage
+// ------------------------------------------------------------------------------
+model AssignmentSubmission {
+  id           String   @id @default(cuid())
+  assignmentId String
+  studentId    String
+  fileUrl      String   // Cloudinary secure URL for the uploaded PDF/document
+  filePublicId String?
+  submittedAt  DateTime @default(now())
+  status       String   @default("submitted") // "pending" | "submitted" | "graded"
+  score        String?  // e.g. "24/25"
+  feedback     String?
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  // Enforces that one student submits once per assignment
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@map("assignment_submissions")
+}
+
+// ------------------------------------------------------------------------------
+// 6. Academic Resources Model
+// Notes, syllabi, lab manuals, and model solutions with Cloudinary integration
+// ------------------------------------------------------------------------------
+model Resource {
+  id             String   @id @default(cuid())
+  title          String
+  subjectCode    String
+  subjectName    String
+  semester       Int
+  department     String
+  type           String   // "Lecture Notes" | "Question Bank" | "Lab Manual" | "Syllabus" | "Model Solution"
+  format         String   // "PDF" | "DOCX" | "ZIP"
+  fileSize       String   // e.g. "4.2 MB"
+  fileUrl        String   // Cloudinary secure URL
+  filePublicId   String?
+  previewSnippet String?
+  downloadsCount Int      @default(0)
+  rating         Float    @default(5.0)
+  uploadedById   String
+  createdAt      DateTime @default(now())
+
+  uploadedBy User @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([department, semester])
+  @@index([subjectCode])
+  @@map("resources")
+}
+
+// ------------------------------------------------------------------------------
+// 7. Internal Assessment Question Papers Archive Model
+// Past VTU question papers and marking blueprints
+// ------------------------------------------------------------------------------
+model IaPaper {
+  id             String   @id @default(cuid())
+  subjectCode    String
+  subjectName    String
+  semester       Int
+  iaType         String   // "IA-1" | "IA-2" | "IA-3" | "Semester End"
+  academicYear   String   // e.g. "2024-25"
+  maxMarks       Int      @default(30)
+  duration       String   // e.g. "60 Mins"
+  fileSize       String   // e.g. "1.8 MB"
+  scheme         String   // "2022 Scheme" | "2021 Scheme" | "2018 Scheme"
+  hasSolutionKey Boolean  @default(true)
+  fileUrl        String?  // Cloudinary secure URL
+  filePublicId   String?
+  createdAt      DateTime @default(now())
+
+  @@index([scheme, semester])
+  @@index([subjectCode])
+  @@map("ia_papers")
+}
+
+// ------------------------------------------------------------------------------
+// 8. Campus Announcements Model
+// Official notices with optional real-time WhatsApp & Socket.io broadcast
+// ------------------------------------------------------------------------------
+model Announcement {
+  id                String   @id @default(cuid())
+  title             String
+  category          String   // "Academics" | "Examinations" | "Events" | "Sports"
+  author            String
+  content           String
+  isUrgent          Boolean  @default(false)
+  broadcastWhatsApp Boolean  @default(false)
+  attachmentName    String?
+  attachmentUrl     String?  // Cloudinary document URL
+  createdAt         DateTime @default(now())
+
+  @@index([category])
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+// ------------------------------------------------------------------------------
+// 9. Document Embeddings Model (Local RAG)
+// Text chunks for Ollama local AI academic question answering
+// ------------------------------------------------------------------------------
+model DocumentEmbedding {
+  id           String   @id @default(cuid())
+  subjectCode  String
+  sourceTitle  String
+  chunkContent String   @db.Text
+  metadata     String?  // JSON string containing page number, module number, etc.
+  createdAt    DateTime @default(now())
+
+  @@index([subjectCode])
+  @@map("document_embeddings")
+}
+

@@ -1,9 +1,36 @@
+# Dependencies
 node_modules/
-build/
+*/node_modules/
+
+# Production Build Outputs
 dist/
-coverage/
-.DS_Store
-*.log
-*.zip
-.env*
+build/
+*/dist/
+*/build/
+
+# Environment Variables
+.env
+.env.*
 !.env.example
+*/.env
+*/.env.*
+!*/.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS Artifacts
+.DS_Store
+Thumbs.db
+
+# Editor & IDE
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
