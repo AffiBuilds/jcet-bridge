@@ -36,15 +36,16 @@ export const retrieveContextChunks = async (
   }
 
   // Find chunks matching keywords
-  const chunks = await prisma.documentEmbedding.findMany({
+  // NOTE: For semantic vector queries, use prisma.$queryRaw<DocumentChunk[]>`SELECT * FROM document_chunks ORDER BY embedding <=> ${vector}::vector LIMIT 4`;
+  const chunks = await prisma.documentChunk.findMany({
     where: whereClause,
     take: 4,
   });
 
   const matchingChunks = chunks
-    .filter((c) => keywords.some((k) => c.chunkContent.toLowerCase().includes(k)))
+    .filter((c) => keywords.some((k) => c.content.toLowerCase().includes(k)))
     .map((c) => ({
-      text: c.chunkContent,
+      text: c.content,
       source: `${c.sourceTitle} (${c.subjectCode})`,
     }));
 

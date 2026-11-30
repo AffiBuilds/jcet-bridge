@@ -1,25 +1,22 @@
 /**
  * Authentication & Authorization Middleware
  *
- * Implements stateless JWT (JSON Web Token) verification:
- * - High-concurrency design: Verifies cryptographically in memory without querying PostgreSQL on every request.
- * - Allows 3,000+ simultaneous signed-in students to browse dashboards with 0 database bottlenecks.
+ * Implements stateless JWT verification with strict audience separation:
+ * - Normal users (`aud: 'user'`) signed with `JWT_SECRET`
+ * - Admin users (`aud: 'admin'`) signed with `ADMIN_JWT_SECRET` (2h expiry)
  */
 
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { Role } from '@prisma/client';
 import { ENV } from '../config/env.js';
 
-/**
- * Extended Express Request to carry authenticated user payload
- */
 export interface AuthenticatedUser {
   userId: string;
-  usnOrId: string;
+  idNumber: string;
   email: string;
-  role: string;
+  role: Role;
   name: string;
-  department: string;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -27,7 +24,8 @@ export interface AuthenticatedRequest extends Request {
 }
 
 /**
- * Verifies JWT token present in the `Authorization: Bearer <token>` header
+ * Verifies normal user JWT token (`aud: 'user'`).
+ * Admin tokens signed with ADMIN_JWT_SECRET or aud='admin' are rejected.
  */
 export const requireAuth = (
   req: AuthenticatedRequest,
@@ -47,10 +45,21 @@ export const requireAuth = (
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, ENV.JWT_SECRET) as AuthenticatedUser;
+    const decoded = jwt.verify(token, ENV.JWT_SECRET, {
+      audience: 'user',
+    }) as AuthenticatedUser;
+
+    if (decoded.role === Role.ADMIN) {
+      res.status(401).json({
+        error: 'Invalid Token',
+        message: 'Invalid token audience for this endpoint.',
+      });
+      return;
+    }
+
     req.user = decoded;
     next();
-  } catch (err) {
+  } catch {
     res.status(401).json({
       error: 'Invalid Token',
       message: 'Your session has expired or the token is invalid. Please sign in again.',
@@ -59,10 +68,53 @@ export const requireAuth = (
 };
 
 /**
- * Role-Based Access Control (RBAC) middleware
- * Ensures only authorized roles (e.g. faculty, admin) can perform privileged actions
+ * Verifies Admin JWT token (`aud: 'admin'`, signed with `ADMIN_JWT_SECRET`).
+ * Normal user tokens can never pass this middleware.
  */
-export const requireRole = (allowedRoles: string[]) => {
+export const requireAdmin = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({
+      error: 'Unauthorized',
+      message: 'Admin bearer token missing.',
+    });
+    return;
+  }
+
+  const token = authHeader.split(' ')[1];
+
+  try {
+    const decoded = jwt.verify(token, ENV.ADMIN_JWT_SECRET, {
+      audience: 'admin',
+    }) as AuthenticatedUser;
+
+    if (decoded.role !== Role.ADMIN) {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: 'Admin privileges required.',
+      });
+      return;
+    }
+
+    req.user = decoded;
+    next();
+  } catch {
+    res.status(401).json({
+      error: 'Invalid Token',
+      message: 'Admin session expired or invalid.',
+    });
+  }
+};
+
+/**
+ * Role-Based Access Control (RBAC) middleware
+ */
+export const requireRole = (allowedRoles: Role[]) => {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ error: 'Unauthorized', message: 'Authentication required' });
@@ -80,4 +132,3 @@ export const requireRole = (allowedRoles: string[]) => {
     next();
   };
 };
-

@@ -30,7 +30,10 @@ calendarRouter.get(
       }
 
       if (type === 'assignment') {
-        const assignment = await prisma.assignment.findUnique({ where: { id } });
+        const assignment = await prisma.assignment.findUnique({
+          where: { id },
+          include: { createdBy: { select: { name: true } } },
+        });
         if (!assignment) {
           res.status(404).json({ error: 'Not Found', message: 'Assignment not found.' });
           return;
@@ -38,7 +41,7 @@ calendarRouter.get(
 
         const calendarUrl = generateGoogleCalendarLink({
           title: `Assignment Due: ${assignment.title} (${assignment.subjectCode})`,
-          description: `${assignment.description}\nProfessor: ${assignment.professor}\nMax Marks: ${assignment.maxScore}`,
+          description: `${assignment.description}\nLecturer: ${assignment.createdBy?.name || 'Faculty'}\nMax Marks: ${assignment.maxScore}`,
           startDate: new Date(assignment.dueDate),
         });
 
@@ -46,7 +49,6 @@ calendarRouter.get(
         return;
       }
 
-      // Default generic event link
       const defaultUrl = generateGoogleCalendarLink({
         title: 'JCET Bridge Academic Event',
         description: 'Scheduled academic activity on JCET Bridge portal.',
@@ -67,25 +69,24 @@ calendarRouter.get(
 calendarRouter.get(
   '/export-ics',
   requireAuth,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      // Gather all upcoming assignments
       const assignments = await prisma.assignment.findMany({
         where: { dueDate: { gte: new Date() } },
+        include: { createdBy: { select: { name: true } } },
         orderBy: { dueDate: 'asc' },
       });
 
       const events: CalendarEventPayload[] = assignments.map((a) => ({
         title: `Due: ${a.title} (${a.subjectCode})`,
-        description: `${a.description} - Instructor: ${a.professor}`,
+        description: `${a.description} - Instructor: ${a.createdBy?.name || 'Faculty'}`,
         location: 'JCET Academic Portal',
         startDate: new Date(a.dueDate),
       }));
 
-      // Add IA-2 Examination Date
       events.push({
         title: 'IA-2 Continuous Internal Evaluation Exams',
-        description: 'Second Internal Assessment examination for 6th/8th semester BE students.',
+        description: 'Second Internal Assessment examination for CSE students.',
         location: 'JCET Hubballi Campus Examination Halls',
         startDate: new Date('2026-11-16T09:30:00Z'),
         endDate: new Date('2026-11-16T12:30:00Z'),

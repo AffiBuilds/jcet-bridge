@@ -1,10 +1,9 @@
 /**
  * Coursework Assignments Controller
- *
- * Manages assignment listings, submission deadlines, and student submissions.
  */
 
 import { Response } from 'express';
+import { SubmissionStatus } from '@prisma/client';
 import { prisma } from '../config/db.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
@@ -21,6 +20,9 @@ export const getAssignments = async (
 
     const assignments = await prisma.assignment.findMany({
       include: {
+        createdBy: {
+          select: { name: true },
+        },
         submissions: studentId
           ? {
               where: { studentId },
@@ -51,15 +53,15 @@ export const getAssignments = async (
         title: item.title,
         subjectCode: item.subjectCode,
         subjectName: item.subjectName,
-        professor: item.professor,
+        professor: item.createdBy?.name || 'Lecturer',
         dueDate: item.dueDate.toISOString().split('T')[0],
         daysRemaining: daysRemaining >= 0 ? daysRemaining : 0,
         priority: item.priority,
         maxScore: item.maxScore,
         description: item.description,
         attachedFile: item.attachedFileUrl,
-        status: userSubmission ? userSubmission.status : 'pending',
-        score: userSubmission?.score,
+        status: userSubmission ? userSubmission.status : SubmissionStatus.PENDING,
+        score: userSubmission?.score ?? null,
         submissionDate: userSubmission?.submittedAt,
         submittedFile: userSubmission?.fileUrl,
       };
@@ -105,7 +107,7 @@ export const submitAssignment = async (
       update: {
         fileUrl,
         filePublicId,
-        status: 'submitted',
+        status: SubmissionStatus.SUBMITTED,
         submittedAt: new Date(),
       },
       create: {
@@ -113,7 +115,7 @@ export const submitAssignment = async (
         studentId,
         fileUrl,
         filePublicId,
-        status: 'submitted',
+        status: SubmissionStatus.SUBMITTED,
       },
     });
 
@@ -126,4 +128,3 @@ export const submitAssignment = async (
     res.status(500).json({ error: 'Server Error', message: error.message });
   }
 };
-

@@ -1,13 +1,11 @@
 /**
  * Campus Announcements & Real-Time Alerts Controller
- *
- * Integrates with Socket.io to instantly push urgent exam and timetable
- * notices to all active online students and faculty without page reloads.
  */
 
 import { Request, Response } from 'express';
 import { prisma } from '../config/db.js';
 import { getIO } from '../config/socket.js';
+import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
 /**
  * List Campus Announcements
@@ -16,6 +14,11 @@ import { getIO } from '../config/socket.js';
 export const getAnnouncements = async (_req: Request, res: Response): Promise<void> => {
   try {
     const announcements = await prisma.announcement.findMany({
+      include: {
+        author: {
+          select: { name: true },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -23,7 +26,7 @@ export const getAnnouncements = async (_req: Request, res: Response): Promise<vo
       id: a.id,
       title: a.title,
       category: a.category,
-      author: a.author,
+      author: a.author?.name || 'JCET Administration',
       content: a.content,
       date: a.createdAt.toLocaleDateString('en-US', {
         month: 'short',
@@ -31,6 +34,8 @@ export const getAnnouncements = async (_req: Request, res: Response): Promise<vo
         year: 'numeric',
       }),
       isUrgent: a.isUrgent,
+      isPinned: a.isPinned,
+      expiresAt: a.expiresAt,
       attachmentName: a.attachmentName,
       attachmentUrl: a.attachmentUrl,
     }));
@@ -45,11 +50,17 @@ export const getAnnouncements = async (_req: Request, res: Response): Promise<vo
 /**
  * Publish a New Campus Announcement
  * POST /api/announcements
- * Broadcasts in real-time to all connected Socket.io clients
+ * authorId is set strictly from the authenticated JWT.
  */
-export const createAnnouncement = async (req: Request, res: Response): Promise<void> => {
+export const createAnnouncement = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { title, category, author, content, isUrgent, broadcastWhatsApp, attachmentName, attachmentUrl } = req.body;
+    const authorId = req.user?.userId;
+    if (!authorId) {
+      res.status(401).json({ error: 'Unauthorized', message: 'User context required.' });
+      return;
+    }
+
+    const { title, category, content, isUrgent, broadcastWhatsApp, isPinned, expiresAt, attachmentName, attachmentUrl } = req.body;
 
     if (!title || !category || !content) {
       res.status(400).json({ error: 'Validation Error', message: 'Title, category, and content are required.' });
@@ -60,28 +71,33 @@ export const createAnnouncement = async (req: Request, res: Response): Promise<v
       data: {
         title,
         category,
-        author: author || 'JCET Administration',
+        authorId,
         content,
         isUrgent: Boolean(isUrgent),
         broadcastWhatsApp: Boolean(broadcastWhatsApp),
+        isPinned: Boolean(isPinned),
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
         attachmentName,
         attachmentUrl,
       },
+      include: {
+        author: {
+          select: { name: true },
+        },
+      },
     });
 
-    // Real-Time Socket.io Broadcast to all connected clients
     try {
       const io = getIO();
       io.emit('new_announcement', {
         id: newAnnouncement.id,
         title: newAnnouncement.title,
         category: newAnnouncement.category,
-        author: newAnnouncement.author,
+        author: newAnnouncement.author?.name || 'JCET Administration',
         content: newAnnouncement.content,
         date: 'Just now',
         isUrgent: newAnnouncement.isUrgent,
       });
-      console.log(`📢 [Socket.io] Broadcasted new announcement: "${newAnnouncement.title}"`);
     } catch (socketErr) {
       console.warn('Socket broadcast skipped (not initialized):', socketErr);
     }
@@ -95,4 +111,3 @@ export const createAnnouncement = async (req: Request, res: Response): Promise<v
     res.status(500).json({ error: 'Server Error', message: error.message });
   }
 };
-

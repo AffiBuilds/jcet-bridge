@@ -1,12 +1,12 @@
 /**
- * Academic Resources & IA Question Papers Archive Controller
- *
- * Provides verified VTU curriculum lecture notes, syllabus blueprints,
- * and previous Internal Assessment test papers.
+ * Academic Resources & Examination Papers Archive Controller
+ * Scoped to CSE Branch, VTU 2022 Scheme.
  */
 
 import { Request, Response } from 'express';
+import { ResourceType, PaperCategory } from '@prisma/client';
 import { prisma } from '../config/db.js';
+import { BRANCH, SCHEME } from '../config/constants.js';
 
 /**
  * Fetch Academic Resources (Lecture Notes, Question Banks, Lab Manuals)
@@ -14,20 +14,19 @@ import { prisma } from '../config/db.js';
  */
 export const getResources = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { department, semester, type, search } = req.query;
+    const { semester, type, search } = req.query;
 
     const whereClause: any = {};
-
-    if (department && typeof department === 'string') {
-      whereClause.department = department;
-    }
 
     if (semester && !isNaN(Number(semester))) {
       whereClause.semester = Number(semester);
     }
 
     if (type && typeof type === 'string' && type !== 'All') {
-      whereClause.type = type;
+      const normalizedType = type.toUpperCase().replace(/\s+/g, '_');
+      if (Object.values(ResourceType).includes(normalizedType as ResourceType)) {
+        whereClause.type = normalizedType as ResourceType;
+      }
     }
 
     if (search && typeof search === 'string') {
@@ -54,14 +53,19 @@ export const getResources = async (req: Request, res: Response): Promise<void> =
       subjectCode: r.subjectCode,
       subjectName: r.subjectName,
       semester: r.semester,
-      department: r.department,
+      branch: BRANCH,
+      scheme: SCHEME,
       type: r.type,
       format: r.format,
-      fileSize: r.fileSize,
-      uploadedBy: r.uploadedBy?.name || 'Faculty Member',
+      fileSizeBytes: r.fileSizeBytes,
+      fileSize: `${(r.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`,
+      mimeType: r.mimeType,
+      moduleNumber: r.moduleNumber,
+      academicYear: r.academicYear,
+      status: r.status,
+      uploadedBy: r.uploadedBy?.name || 'Lecturer',
       uploadDate: r.createdAt.toISOString().split('T')[0],
       downloadsCount: r.downloadsCount,
-      rating: r.rating,
       downloadUrl: r.fileUrl,
       previewSnippet: r.previewSnippet,
     }));
@@ -74,21 +78,21 @@ export const getResources = async (req: Request, res: Response): Promise<void> =
 };
 
 /**
- * Fetch Internal Assessment (IA) Question Papers Archive
+ * Fetch Internal Assessment & Semester-End Examination Papers Archive
  * GET /api/ia-papers
  */
 export const getIaPapers = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { scheme, iaType, semester, search } = req.query;
+    const { iaType, category, semester, search } = req.query;
 
     const whereClause: any = {};
 
-    if (scheme && typeof scheme === 'string' && scheme !== 'All') {
-      whereClause.scheme = scheme;
-    }
-
-    if (iaType && typeof iaType === 'string' && iaType !== 'All') {
-      whereClause.iaType = iaType;
+    const catQuery = category || iaType;
+    if (catQuery && typeof catQuery === 'string' && catQuery !== 'All') {
+      const normalizedCat = catQuery.toUpperCase().replace(/[\s-]+/g, '_');
+      if (Object.values(PaperCategory).includes(normalizedCat as PaperCategory)) {
+        whereClause.category = normalizedCat as PaperCategory;
+      }
     }
 
     if (semester && !isNaN(Number(semester))) {
@@ -102,15 +106,40 @@ export const getIaPapers = async (req: Request, res: Response): Promise<void> =>
       ];
     }
 
-    const papers = await prisma.iaPaper.findMany({
+    const papers = await prisma.paper.findMany({
       where: whereClause,
+      include: {
+        uploadedBy: {
+          select: { name: true },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
-    res.status(200).json({ papers });
+    const formatted = papers.map((p) => ({
+      id: p.id,
+      subjectCode: p.subjectCode,
+      subjectName: p.subjectName,
+      semester: p.semester,
+      branch: BRANCH,
+      scheme: SCHEME,
+      category: p.category,
+      academicYear: p.academicYear,
+      maxMarks: p.maxMarks,
+      duration: p.duration,
+      fileSizeBytes: p.fileSizeBytes,
+      fileSize: `${(p.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`,
+      mimeType: p.mimeType,
+      hasSolution: p.hasSolution,
+      fileUrl: p.fileUrl,
+      status: p.status,
+      uploadedBy: p.uploadedBy?.name || 'Academic Administration',
+      createdAt: p.createdAt,
+    }));
+
+    res.status(200).json({ papers: formatted });
   } catch (error: any) {
-    console.error('IA papers fetch error:', error);
+    console.error('Papers fetch error:', error);
     res.status(500).json({ error: 'Server Error', message: error.message });
   }
 };
-

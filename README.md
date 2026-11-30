@@ -208,3 +208,4 @@ JCET-Bridge/
 ## 👥 Contributors & College Accreditation
 Developed for **Jain College of Engineering & Technology (JCET), Hubballi**.  
 All curriculum standards conform to **Visvesvaraya Technological University (VTU), Belagavi**.
+

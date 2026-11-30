@@ -1,11 +1,12 @@
 /**
  * Academics Controller (Attendance & Continuous Internal Evaluation Scores)
  *
- * Serves subject-wise attendance percentages, status warnings (safe/warning/critical),
+ * Serves subject-wise attendance percentages, status warnings (SAFE/WARNING/CRITICAL),
  * and IA-1, IA-2, IA-3 test performance records.
  */
 
 import { Response } from 'express';
+import { AttendanceStatus } from '@prisma/client';
 import { prisma } from '../config/db.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
@@ -40,7 +41,12 @@ export const getStudentAttendance = async (
         totalHeld,
         totalAttended,
         overallPercentage,
-        status: overallPercentage >= 85 ? 'safe' : overallPercentage >= 75 ? 'warning' : 'critical',
+        status:
+          overallPercentage >= 85
+            ? AttendanceStatus.SAFE
+            : overallPercentage >= 75
+            ? AttendanceStatus.WARNING
+            : AttendanceStatus.CRITICAL,
       },
       records: attendanceRecords,
     });
@@ -77,4 +83,3 @@ export const getStudentIaScores = async (
     res.status(500).json({ error: 'Server Error', message: error.message });
   }
 };
-

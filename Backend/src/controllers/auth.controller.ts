@@ -1,91 +1,109 @@
 /**
- * Authentication Controller
+ * Authentication Controller (Normal Users: STUDENT, LECTURER, LIBRARIAN)
  *
- * Handles student/faculty registration, secure login, password verification,
- * and issuance of stateless JSON Web Tokens.
- *
- * Concurrency & Performance:
- * - Employs bcrypt (salt rounds = 10) for strong security against rainbow tables.
- * - Indexed queries on `usnOrId` and `email` ensure instant response times under 3,000 concurrent logins.
+ * - Validates inputs with Zod schemas from config/identity.ts
+ * - STUDENT accounts are auto-approved and derive admissionYear from USN
+ * - LECTURER & LIBRARIAN accounts start with isApproved=false until ADMIN approves
+ * - ADMIN accounts cannot register here and cannot log in via /api/auth/login
  */
 
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { Role } from '@prisma/client';
 import { prisma } from '../config/db.js';
 import { ENV } from '../config/env.js';
+import {
+  ADMIN_ID_REGEX,
+  deriveAdmissionYear,
+  loginSchema,
+  registerSchema,
+} from '../config/identity.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
 /**
- * Register a new Student or Faculty member
+ * Register a new STUDENT, LECTURER, or LIBRARIAN
  * POST /api/auth/register
  */
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { usnOrId, email, password, name, department, semester, section, role, phone } = req.body;
-
-    // 1. Basic validation
-    if (!usnOrId || !email || !password || !name || !department) {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Please provide USN/ID, email, password, full name, and department.',
+        message: parsed.error.issues[0]?.message || 'Invalid registration payload.',
+        issues: parsed.error.issues,
       });
       return;
     }
 
-    const cleanUsn = usnOrId.trim().toUpperCase();
-    const cleanEmail = email.trim().toLowerCase();
+    const data = parsed.data;
 
-    // 2. Check for duplicate accounts
+    // Check for duplicate accounts
     const existing = await prisma.user.findFirst({
       where: {
-        OR: [{ usnOrId: cleanUsn }, { email: cleanEmail }],
+        OR: [{ idNumber: data.idNumber }, { email: data.email }],
       },
-      select: { id: true, usnOrId: true, email: true },
+      select: { id: true, idNumber: true, email: true },
     });
 
     if (existing) {
       res.status(409).json({
         error: 'Conflict',
         message:
-          existing.usnOrId === cleanUsn
-            ? `An account with USN/ID ${cleanUsn} already exists.`
-            : `An account with email ${cleanEmail} already exists.`,
+          existing.idNumber === data.idNumber
+            ? `An account with ID ${data.idNumber} already exists.`
+            : `An account with email ${data.email} already exists.`,
       });
       return;
     }
 
-    // 3. Hash password securely
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(data.password, 10);
+    const isStudent = data.role === 'STUDENT';
+    const admissionYear = isStudent ? deriveAdmissionYear(data.idNumber) : null;
 
-    // 4. Create user in PostgreSQL
     const newUser = await prisma.user.create({
       data: {
-        usnOrId: cleanUsn,
-        email: cleanEmail,
+        idNumber: data.idNumber,
+        email: data.email,
         passwordHash,
-        name: name.trim(),
-        role: role || 'student',
-        department: department.trim(),
-        semester: semester ? parseInt(semester, 10) : undefined,
-        section: section ? section.trim().toUpperCase() : undefined,
-        phone: phone ? phone.trim() : null,
-        verified: true,
+        name: data.name,
+        role: data.role as Role,
+        isApproved: isStudent, // Students auto-approved; Lecturer/Librarian require admin approval
+        isActive: true,
+        semester: isStudent ? data.semester : null,
+        section: isStudent ? data.section : null,
+        admissionYear,
+        phone: data.phone || null,
       },
     });
 
-    // 5. Generate stateless JWT
+    // Only issue a session token if the account is already approved (STUDENT)
+    if (!newUser.isApproved) {
+      res.status(201).json({
+        message: 'Registration submitted. Your account is pending administrator approval.',
+        user: {
+          id: newUser.id,
+          idNumber: newUser.idNumber,
+          name: newUser.name,
+          email: newUser.email,
+          role: newUser.role,
+          isApproved: newUser.isApproved,
+        },
+      });
+      return;
+    }
+
     const token = jwt.sign(
       {
         userId: newUser.id,
-        usnOrId: newUser.usnOrId,
+        idNumber: newUser.idNumber,
         email: newUser.email,
         role: newUser.role,
         name: newUser.name,
-        department: newUser.department,
       },
       ENV.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '7d', audience: 'user' }
     );
 
     res.status(201).json({
@@ -93,14 +111,15 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       token,
       user: {
         id: newUser.id,
-        usnOrId: newUser.usnOrId,
+        idNumber: newUser.idNumber,
         name: newUser.name,
         email: newUser.email,
         role: newUser.role,
-        department: newUser.department,
         semester: newUser.semester,
         section: newUser.section,
-        verified: newUser.verified,
+        admissionYear: newUser.admissionYear,
+        isApproved: newUser.isApproved,
+        isActive: newUser.isActive,
       },
     });
   } catch (error: any) {
@@ -110,63 +129,90 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
 };
 
 /**
- * Sign In with USN / College ID and Password
+ * Sign In for STUDENT, LECTURER, and LIBRARIAN
+ * Rejects ADMIN-format IDs and ADMIN-role accounts with generic error.
  * POST /api/auth/login
  */
 export const loginUser = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { usnOrId, password } = req.body;
-
-    if (!usnOrId || !password) {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
       res.status(400).json({
         error: 'Validation Error',
-        message: 'Please provide both USN/ID and password.',
+        message: parsed.error.issues[0]?.message || 'Invalid login payload.',
       });
       return;
     }
 
-    const cleanIdentifier = usnOrId.trim();
+    const { idNumber, password } = parsed.data;
+    const upperId = idNumber.toUpperCase();
 
-    // Fast indexed lookup by USN or Email
+    // Reject ADMIN-format IDs on the normal login route
+    if (ADMIN_ID_REGEX.test(upperId)) {
+      res.status(401).json({
+        error: 'Authentication Failed',
+        message: 'Invalid credentials.',
+      });
+      return;
+    }
+
     const user = await prisma.user.findFirst({
       where: {
-        OR: [
-          { usnOrId: cleanIdentifier.toUpperCase() },
-          { email: cleanIdentifier.toLowerCase() },
-        ],
+        OR: [{ idNumber: upperId }, { email: idNumber.toLowerCase() }],
       },
     });
 
-    if (!user) {
+    // Reject missing user or ADMIN-role account with identical generic error
+    if (!user || user.role === Role.ADMIN) {
       res.status(401).json({
         error: 'Authentication Failed',
-        message: 'No student or faculty account found with the provided credentials.',
+        message: 'Invalid credentials.',
       });
       return;
     }
 
-    // Compare bcrypt password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
       res.status(401).json({
         error: 'Authentication Failed',
-        message: 'Incorrect password. Please verify your credentials.',
+        message: 'Invalid credentials.',
       });
       return;
     }
 
-    // Generate JWT
+    if (!user.isActive) {
+      res.status(403).json({
+        error: 'Account Inactive',
+        message: 'Your account is deactivated. Please contact your college administrator.',
+      });
+      return;
+    }
+
+    if (!user.isApproved) {
+      res.status(403).json({
+        error: 'Approval Pending',
+        message: 'Your account is awaiting administrative approval.',
+      });
+      return;
+    }
+
+    await prisma.user
+      .update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      })
+      .catch((err) => console.warn('Failed to update lastLoginAt:', err));
+
     const token = jwt.sign(
       {
         userId: user.id,
-        usnOrId: user.usnOrId,
+        idNumber: user.idNumber,
         email: user.email,
         role: user.role,
         name: user.name,
-        department: user.department,
       },
       ENV.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '7d', audience: 'user' }
     );
 
     res.status(200).json({
@@ -174,16 +220,17 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
       token,
       user: {
         id: user.id,
-        usnOrId: user.usnOrId,
+        idNumber: user.idNumber,
         name: user.name,
         email: user.email,
         role: user.role,
-        department: user.department,
         semester: user.semester,
         section: user.section,
+        admissionYear: user.admissionYear,
         phone: user.phone,
         avatarUrl: user.avatarUrl,
-        verified: user.verified,
+        isApproved: user.isApproved,
+        isActive: user.isActive,
       },
     });
   } catch (error: any) {
@@ -207,16 +254,18 @@ export const getCurrentUser = async (req: AuthenticatedRequest, res: Response): 
       where: { id: req.user.userId },
       select: {
         id: true,
-        usnOrId: true,
+        idNumber: true,
         name: true,
         email: true,
         role: true,
-        department: true,
         semester: true,
         section: true,
+        admissionYear: true,
         phone: true,
         avatarUrl: true,
-        verified: true,
+        isApproved: true,
+        isActive: true,
+        lastLoginAt: true,
         createdAt: true,
       },
     });
@@ -231,4 +280,3 @@ export const getCurrentUser = async (req: AuthenticatedRequest, res: Response): 
     res.status(500).json({ error: 'Server Error', message: error.message });
   }
 };
-

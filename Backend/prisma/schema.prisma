@@ -1,234 +1,469 @@
-// ==============================================================================
-// JCET Bridge Academic Portal - Prisma Database Schema
-// Optimized for PostgreSQL and High-Concurrency Traffic (3,000+ simultaneous users)
-// ==============================================================================
-
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
 }
 
-// ------------------------------------------------------------------------------
-// 1. User & Authentication Model
-// Indexed by USN and Email for sub-millisecond lookups during 3,000-user sign-ins
-// ------------------------------------------------------------------------------
+// ---------------------------
+// Enums
+// ---------------------------
+enum Role {
+  STUDENT
+  LECTURER
+  LIBRARIAN
+  ADMIN
+}
+
+enum ResourceType {
+  LECTURE_NOTES
+  QUESTION_BANK
+  LAB_MANUAL
+  SYLLABUS
+  MODEL_SOLUTION
+}
+
+enum PaperCategory {
+  IA_1
+  IA_2
+  SEMESTER_END
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AttendanceStatus {
+  SAFE
+  WARNING
+  CRITICAL
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  GRADED
+}
+
+enum BookingStatus {
+  BOOKED
+  COLLECTED
+  RETURNED
+  OVERDUE
+  CANCELLED
+  EXPIRED
+}
+
+enum ReminderType {
+  BOOKING_CONFIRMATION
+  PICKUP_CONFIRMATION
+  RETURN_REMINDER
+  OVERDUE_NOTICE
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum SubjectCategory {
+  CORE
+  LAB
+  IPCC
+  PROFESSIONAL_ELECTIVE
+  OPEN_ELECTIVE
+  ABILITY_SKILL
+  MANDATORY_NONCREDIT
+  PROJECT
+  HUMANITIES_SCIENCE
+}
+
+// ---------------------------
+// Models
+// ---------------------------
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetId   String?
+  targetType String?
+  details    String?
+  ip         String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  admin User @relation("UserAdminAudits", fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+  @@map("admin_audit_logs")
+}
+
 model User {
-  id                    String   @id @default(cuid())
-  usnOrId               String   @unique // e.g. "2JC22CS045" for students or "JCET-FAC-108" for faculty
-  email                 String   @unique
+  id                    String          @id @default(cuid())
+  idNumber              String          @unique
+  email                 String          @unique
   passwordHash          String
   name                  String
-  role                  String   @default("student") // "student" | "faculty" | "admin"
-  phone                 String?  // WhatsApp phone number with country code (e.g. "+919876543210")
-  whatsappAlertsEnabled Boolean  @default(true)
-  department            String   // e.g. "Computer Science & Engineering"
-  semester              Int?     // 1 to 8
-  section               String?  // e.g. "A", "B", "C"
+  role                  Role            @default(STUDENT)
+  phone                 String?
+  whatsappAlertsEnabled Boolean         @default(true)
+  semester              Int?
+  section               String?
+  admissionYear         Int?
   avatarUrl             String?
-  verified              Boolean  @default(true)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  isApproved            Boolean         @default(true)
+  approvedById          String?
+  approvedAt            DateTime?
+  isActive              Boolean         @default(true)
+  lastLoginAt           DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
 
-  // Relationships
-  attendances           Attendance[]
-  iaScores              IaScore[]
+  // Relations
+  announcements        Announcement[]          @relation("AuthorAnnouncements")
+  assignmentsCreated   Assignment[]            @relation("CreatedAssignments")
   assignmentSubmissions AssignmentSubmission[]
-  uploadedResources     Resource[]
+  attendances          Attendance[]
+  bookings Booking[] @relation("StudentBookings")
+  collectedBookings    Booking[]               @relation("LibrarianCollectedBookings")
+  returnedBookings     Booking[]               @relation("LibrarianReturnedBookings")
+  iaScores             IaScore[]
+  reviewedPapers       Paper[]                 @relation("ReviewedPapers")
+  uploadedPapers       Paper[]                 @relation("UploadedPapers")
+  reminderLogs         ReminderLog[]
+  reviewedResources    Resource[]              @relation("ReviewedResources")
+  uploadedResources    Resource[]              @relation("UploadedResources")
+  adminAuditLogs       AdminAuditLog[]         @relation("UserAdminAudits")
+  approvedBy           User?                   @relation("UserApprovals", fields: [approvedById], references: [id])
+  approvedUsers        User[]                  @relation("UserApprovals")
 
-  @@index([usnOrId])
   @@index([email])
+  @@index([idNumber])
   @@map("users")
 }
 
-// ------------------------------------------------------------------------------
-// 2. Attendance Model
-// Tracks subject-wise attendance statistics for each student
-// ------------------------------------------------------------------------------
+model Subject {
+  code        String          @id
+  name        String
+  semester    Int
+  category    SubjectCategory
+  credits     Int?
+  isLab       Boolean
+  hasIaCalculator Boolean
+
+  @@index([semester])
+  @@map("subjects")
+}
+
 model Attendance {
   id          String   @id @default(cuid())
   userId      String
-  subjectCode String   // e.g. "21CS61"
-  subjectName String   // e.g. "Software Engineering & Agile"
-  facultyName String   // e.g. "Prof. Ananya Hegde"
-  attended    Int      // Classes attended
-  total       Int      // Total classes held
-  percentage  Float    // (attended / total) * 100
-  status      String   // "safe" (>=85%), "warning" (75-84%), "critical" (<75%)
+  subjectCode String
+  attended    Int
+  total       Int
+  percentage  Float
+  status      AttendanceStatus
   updatedAt   DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, subjectCode])
   @@index([userId])
   @@index([subjectCode])
   @@map("attendances")
 }
 
-// ------------------------------------------------------------------------------
-// 3. Continuous Internal Evaluation (IA Scores) Model
-// Tracks IA-1, IA-2, and IA-3 test performance trends
-// ------------------------------------------------------------------------------
 model IaScore {
   id          String   @id @default(cuid())
   userId      String
-  subjectCode String   // e.g. "21CS61"
-  subjectName String
-  ia1         Float    // IA-1 marks (out of 30)
-  ia2         Float    // IA-2 marks (out of 30)
-  ia3         Float?   // IA-3 marks (optional / improvement)
-  maxMarks    Float    @default(30)
-  average     Float    // Best of 2 or average
-  trend       String   // "up" | "steady" | "down"
-  updatedAt   DateTime @updatedAt
+  subjectCode String
+  ia1         Float?
+  ia2         Float?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, subjectCode])
   @@index([userId])
   @@index([subjectCode])
   @@map("ia_scores")
 }
 
-// ------------------------------------------------------------------------------
-// 4. Assignments Model
-// Coursework assignments posted by professors
-// ------------------------------------------------------------------------------
 model Assignment {
-  id                   String   @id @default(cuid())
-  title                String
-  subjectCode          String
-  subjectName          String
-  professor            String
-  dueDate              DateTime
-  priority             String   @default("Medium") // "High" | "Medium" | "Low"
-  maxScore             Int      @default(25)
-  description          String
-  attachedFileUrl      String?  // Cloudinary document URL
-  attachedFilePublicId String?  // Cloudinary public ID for deletion/management
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id          String   @id @default(cuid())
+  title       String
+  subjectCode String
+  subjectName String
+  dueDate     DateTime
+  priority    Priority @default(MEDIUM)
+  maxScore    Int      @default(25)
+  description String
+  attachedFileUrl String?
+  attachedFilePublicId String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  submissions AssignmentSubmission[]
+  createdBy User @relation("CreatedAssignments", fields: [createdById], references: [id], onDelete: Cascade)
+  submissions AssignmentSubmission[] @relation("AssignmentSubmissions")
 
   @@index([subjectCode])
   @@index([dueDate])
+  @@index([createdById])
   @@map("assignments")
 }
 
-// ------------------------------------------------------------------------------
-// 5. Assignment Submissions Model
-// Student submissions with Cloudinary file storage
-// ------------------------------------------------------------------------------
 model AssignmentSubmission {
-  id           String   @id @default(cuid())
+  id           String           @id @default(cuid())
   assignmentId String
   studentId    String
-  fileUrl      String   // Cloudinary secure URL for the uploaded PDF/document
+  fileUrl      String
   filePublicId String?
-  submittedAt  DateTime @default(now())
-  status       String   @default("submitted") // "pending" | "submitted" | "graded"
-  score        String?  // e.g. "24/25"
+  submittedAt  DateTime         @default(now())
+  status       SubmissionStatus @default(SUBMITTED)
+  score        Float?
   feedback     String?
 
-  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation("AssignmentSubmissions", fields: [assignmentId], references: [id], onDelete: Cascade)
   student    User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
-  // Enforces that one student submits once per assignment
   @@unique([assignmentId, studentId])
   @@index([studentId])
   @@map("assignment_submissions")
 }
 
-// ------------------------------------------------------------------------------
-// 6. Academic Resources Model
-// Notes, syllabi, lab manuals, and model solutions with Cloudinary integration
-// ------------------------------------------------------------------------------
 model Resource {
-  id             String   @id @default(cuid())
-  title          String
-  subjectCode    String
-  subjectName    String
-  semester       Int
-  department     String
-  type           String   // "Lecture Notes" | "Question Bank" | "Lab Manual" | "Syllabus" | "Model Solution"
-  format         String   // "PDF" | "DOCX" | "ZIP"
-  fileSize       String   // e.g. "4.2 MB"
-  fileUrl        String   // Cloudinary secure URL
-  filePublicId   String?
-  previewSnippet String?
-  downloadsCount Int      @default(0)
-  rating         Float    @default(5.0)
-  uploadedById   String
-  createdAt      DateTime @default(now())
+  id              String   @id @default(cuid())
+  title           String
+  subjectCode     String
+  subjectName     String
+  semester        Int
+  type            ResourceType
+  format          String
+  fileSizeBytes   Int
+  mimeType        String
+  fileUrl         String
+  filePublicId    String?
+  previewSnippet  String?
+  moduleNumber    Int?
+  academicYear    String?
+  status          ModerationStatus @default(PENDING)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  downloadsCount  Int @default(0)
+  uploadedById    String
+  uploadDate      DateTime @default(now())
 
-  uploadedBy User @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  chunks DocumentChunk[]
+  reviewedBy User? @relation("ReviewedResources", fields: [reviewedById], references: [id])
+  uploadedBy User @relation("UploadedResources", fields: [uploadedById], references: [id], onDelete: Cascade)
 
-  @@index([department, semester])
   @@index([subjectCode])
+  @@index([status])
+  @@index([semester])
   @@map("resources")
 }
 
-// ------------------------------------------------------------------------------
-// 7. Internal Assessment Question Papers Archive Model
-// Past VTU question papers and marking blueprints
-// ------------------------------------------------------------------------------
-model IaPaper {
-  id             String   @id @default(cuid())
-  subjectCode    String
-  subjectName    String
-  semester       Int
-  iaType         String   // "IA-1" | "IA-2" | "IA-3" | "Semester End"
-  academicYear   String   // e.g. "2024-25"
-  maxMarks       Int      @default(30)
-  duration       String   // e.g. "60 Mins"
-  fileSize       String   // e.g. "1.8 MB"
-  scheme         String   // "2022 Scheme" | "2021 Scheme" | "2018 Scheme"
-  hasSolutionKey Boolean  @default(true)
-  fileUrl        String?  // Cloudinary secure URL
-  filePublicId   String?
-  createdAt      DateTime @default(now())
+model Paper {
+  id              String   @id @default(cuid())
+  subjectCode     String
+  subjectName     String
+  semester        Int
+  category        PaperCategory
+  academicYear    String
+  maxMarks        Int @default(30)
+  duration        String
+  fileSizeBytes   Int
+  mimeType        String
+  hasSolution     Boolean @default(true)
+  fileUrl         String?
+  filePublicId    String?
+  status          ModerationStatus @default(PENDING)
+  uploadedById    String
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  @@index([scheme, semester])
+  chunks DocumentChunk[]
+  reviewedBy User? @relation("ReviewedPapers", fields: [reviewedById], references: [id])
+  uploadedBy User @relation("UploadedPapers", fields: [uploadedById], references: [id], onDelete: Cascade)
+
   @@index([subjectCode])
-  @@map("ia_papers")
+  @@index([category])
+  @@index([status])
+  @@index([semester])
+  @@map("papers")
 }
 
-// ------------------------------------------------------------------------------
-// 8. Campus Announcements Model
-// Official notices with optional real-time WhatsApp & Socket.io broadcast
-// ------------------------------------------------------------------------------
 model Announcement {
-  id                String   @id @default(cuid())
-  title             String
-  category          String   // "Academics" | "Examinations" | "Events" | "Sports"
-  author            String
-  content           String
-  isUrgent          Boolean  @default(false)
-  broadcastWhatsApp Boolean  @default(false)
-  attachmentName    String?
-  attachmentUrl     String?  // Cloudinary document URL
-  createdAt         DateTime @default(now())
+  id                 String    @id @default(cuid())
+  title              String
+  category           String
+  content            String
+  isUrgent           Boolean   @default(false)
+  broadcastWhatsApp  Boolean   @default(false)
+  isPinned           Boolean   @default(false)
+  expiresAt          DateTime?
+  attachmentName     String?
+  attachmentUrl      String?
+  attachmentPublicId String?
+  createdAt          DateTime  @default(now())
+  authorId           String
+
+  author User @relation("AuthorAnnouncements", fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([category])
   @@index([createdAt])
+  @@index([authorId])
   @@map("announcements")
 }
 
-// ------------------------------------------------------------------------------
-// 9. Document Embeddings Model (Local RAG)
-// Text chunks for Ollama local AI academic question answering
-// ------------------------------------------------------------------------------
-model DocumentEmbedding {
+model DocumentChunk {
   id           String   @id @default(cuid())
+  resourceId   String?
+  paperId      String?
   subjectCode  String
   sourceTitle  String
-  chunkContent String   @db.Text
-  metadata     String?  // JSON string containing page number, module number, etc.
+  semester     Int
+  moduleNumber Int?
+  pageNumber   Int?
+  chunkIndex   Int
+  content      String   @db.Text
+  tokenCount   Int?
+  embedding    Unsupported("vector(768)")?
   createdAt    DateTime @default(now())
 
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  paper    Paper?    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
   @@index([subjectCode])
-  @@map("document_embeddings")
+  @@index([resourceId])
+  @@index([paperId])
+  @@index([embedding], map: "document_chunks_embedding_hnsw_idx")
+  @@map("document_chunks")
 }
 
+model Book {
+  id            String   @id @default(cuid())
+  isbn          String   @unique
+  title         String
+  author        String
+  publisher     String?
+  edition       String?
+  category      String
+  description   String?
+  coverUrl      String?
+  shelfLocation String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  copies        BookCopy[]
+
+  @@index([title])
+  @@index([author])
+  @@index([category])
+  @@map("books")
+}
+
+model BookCopy {
+  id              String   @id @default(cuid())
+  bookId          String
+  accessionNumber String   @unique
+  isAvailable     Boolean  @default(true)
+  condition       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  book            Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  bookings        Booking[]
+
+  @@index([bookId, isAvailable])
+  @@map("book_copies")
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  studentId      String
+  bookCopyId     String
+  status         BookingStatus @default(BOOKED)
+  qrToken        String        @unique
+  qrExpiresAt    DateTime
+  pickupDeadline DateTime
+  collectedAt    DateTime?
+  collectedById  String?
+  dueDate        DateTime?
+  returnedAt     DateTime?
+  returnedById   String?
+  renewalCount   Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  bookCopy   BookCopy @relation(fields: [bookCopyId], references: [id], onDelete: Cascade)
+  student    User @relation("StudentBookings", fields: [studentId], references: [id], onDelete: Cascade)
+  collectedBy User?   @relation("LibrarianCollectedBookings", fields: [collectedById], references: [id])
+  returnedBy  User?   @relation("LibrarianReturnedBookings", fields: [returnedById], references: [id])
+  reminderLogs ReminderLog[]
+
+  @@index([studentId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("bookings")
+}
+
+model ReminderLog {
+  id                String         @id @default(cuid())
+  bookingId         String?
+  userId            String
+  type              ReminderType
+  scheduledFor      DateTime
+  sentAt            DateTime?
+  status            ReminderStatus
+  providerMessageId String?
+  errorMessage      String?
+  createdAt         DateTime       @default(now())
+
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, type, scheduledFor])
+  @@index([status, scheduledFor])
+  @@map("reminder_logs")
+}
+
+model LibrarySettings {
+  id                          String   @id @default(cuid())
+  loanDays                    Int      @default(14)
+  pickupWindowHours           Int      @default(24)
+  maxActiveBookingsPerStudent Int      @default(3)
+  reminderDaysBeforeDue       Int      @default(2)
+  maxRenewals                 Int      @default(1)
+  updatedAt                   DateTime @updatedAt
+
+  @@map("library_settings")
+}
+
+model InternalMarksConfig {
+  id                     String   @id @default(cuid())
+  iaCount                Int      @default(2)
+  iaMaxMarks             Int      @default(25)
+  method                 String   @default("AVERAGE")
+  failAtOrBelowAverage   Float    @default(23)
+  appliesToLabs          Boolean  @default(false)
+  updatedAt              DateTime @updatedAt
+
+  @@map("internal_marks_configs")
+}
