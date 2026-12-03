@@ -100,59 +100,70 @@ flowchart LR
 ## 4. PostgreSQL Database Schema (Prisma ORM)
 
 > [!NOTE]
-> The **Internship** and **InternshipApplication** tables have been completely removed from the database design. Cloudinary file identifiers and WhatsApp notification settings have been added.
+> The **Internship** and **InternshipApplication** tables have been removed, and the schema has been finalized for **CSE / VTU 2022** with `idNumber`, `Subject`, `Paper` (replaces `IaPaper`), `DocumentChunk` (`pgvector` 768-dim, replaces `DocumentEmbedding`), Library models (`Book`, `BookCopy`, `Booking`, `ReminderLog`, `LibrarySettings`), `InternalMarksConfig`, and `AdminAuditLog`.
 
 ```mermaid
 erDiagram
     User ||--o{ Attendance : has
     User ||--o{ IaScore : has
+    User ||--o{ Assignment : creates
     User ||--o{ AssignmentSubmission : submits
     User ||--o{ Resource : uploads
+    User ||--o{ Paper : uploads
     User ||--o{ Announcement : publishes
-    User ||--o{ CalendarSync : has
+    User ||--o{ Booking : reserves
+    User ||--o{ AdminAuditLog : audits
 
     Assignment ||--o{ AssignmentSubmission : receives
+    Resource ||--o{ DocumentChunk : chunks
+    Paper ||--o{ DocumentChunk : chunks
+    Book ||--o{ BookCopy : copies
+    BookCopy ||--o{ Booking : bookings
 
     User {
         string id PK
-        string usnOrId UK
+        string idNumber UK
         string email UK
         string passwordHash
         string name
-        string role "student | faculty | admin"
+        Role role "STUDENT | LECTURER | LIBRARIAN | ADMIN"
         string phone "WhatsApp verified phone"
         boolean whatsappAlertsEnabled
-        string department
         int semester
         string section
+        int admissionYear
         string avatarUrl
-        boolean verified
+        boolean isApproved
+        boolean isActive
+        datetime lastLoginAt
         datetime createdAt
+    }
+
+    Subject {
+        string code PK
+        string name
+        int semester
+        SubjectCategory category
+        boolean isLab
+        boolean hasIaCalculator
     }
 
     Attendance {
         string id PK
         string userId FK
         string subjectCode
-        string subjectName
-        string facultyName
         int attended
         int total
         float percentage
-        string status "safe | warning | critical"
+        AttendanceStatus status "SAFE | WARNING | CRITICAL"
     }
 
     IaScore {
         string id PK
         string userId FK
         string subjectCode
-        string subjectName
         float ia1
         float ia2
-        float ia3
-        float maxMarks
-        float average
-        string trend "up | steady | down"
     }
 
     Assignment {
@@ -160,13 +171,13 @@ erDiagram
         string title
         string subjectCode
         string subjectName
-        string professor
         datetime dueDate
-        string priority "High | Medium | Low"
+        Priority priority "HIGH | MEDIUM | LOW"
         int maxScore
         string description
         string attachedFileUrl "Cloudinary URL"
         string attachedFilePublicId
+        string createdById FK
     }
 
     AssignmentSubmission {
@@ -176,8 +187,8 @@ erDiagram
         string fileUrl "Cloudinary URL"
         string filePublicId
         datetime submittedAt
-        string status "pending | submitted | graded"
-        string score
+        SubmissionStatus status "PENDING | SUBMITTED | GRADED"
+        float score
         string feedback
     }
 
@@ -187,48 +198,57 @@ erDiagram
         string subjectCode
         string subjectName
         int semester
-        string department
-        string type "Lecture Notes | Question Bank | Lab Manual | Syllabus | Model Solution"
-        string format "PDF | DOCX | ZIP"
+        ResourceType type
+        string format
+        int fileSizeBytes
+        string mimeType
         string fileUrl "Cloudinary URL"
         string filePublicId
+        ModerationStatus status "PENDING | APPROVED | REJECTED"
         int downloadsCount
         string uploadedById FK
         datetime uploadDate
     }
 
-    IaPaper {
+    Paper {
         string id PK
         string subjectCode
         string subjectName
         int semester
-        string iaType "IA-1 | IA-2 | IA-3 | Semester End"
+        PaperCategory category "IA_1 | IA_2 | SEMESTER_END"
         string academicYear
         int maxMarks
         string duration
-        string scheme "2022 Scheme | 2021 Scheme | 2018 Scheme"
-        boolean hasSolutionKey
+        boolean hasSolution
         string fileUrl "Cloudinary URL"
         string filePublicId
+        ModerationStatus status "PENDING | APPROVED | REJECTED"
+        string uploadedById FK
     }
 
     Announcement {
         string id PK
         string title
-        string category "Academics | Examinations | Events | Sports"
+        string category
         string content
         boolean isUrgent
         boolean broadcastWhatsApp
+        boolean isPinned
         string authorId FK
         string attachmentUrl "Cloudinary URL"
         datetime createdAt
     }
 
-    DocumentEmbedding {
+    DocumentChunk {
         string id PK
         string resourceId FK
-        string chunkContent
-        string metadata
+        string paperId FK
+        string subjectCode
+        string sourceTitle
+        int semester
+        int chunkIndex
+        string content
+        vector embedding "vector(768)"
     }
 ```
 

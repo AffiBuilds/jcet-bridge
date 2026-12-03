@@ -1,5 +1,8 @@
 # JCET-Bridge Architecture & Codebase Audit Report
 
+> [!NOTE]
+> **Post-Audit Backend Updates (Nov 28 – Dec 1, 2026):** Since this November 27 audit, the `Backend/` database schema (`prisma/schema.prisma`) has been finalized for **CSE / VTU 2022** with Supabase PostgreSQL + `pgvector` migrations, `idNumber`-based Zod identity validation, isolated Admin JWT authentication (`ADMIN_JWT_SECRET`, `requireAdmin`, `AdminAuditLog`, `scripts/create-admin.ts`), a tested internal marks calculator (`marks.service.ts` + Vitest), an idempotent `seed.ts`, and `tsconfig.build.json`. Frontend-to-backend integration remains pending.
+
 **Date of Audit:** November 27, 2026  
 **Audited Repository:** `https://github.com/AffiBuilds/jcet-bridge.git` (`main` branch)  
 **Workspace:** `d:\JCET-Bridge`  
