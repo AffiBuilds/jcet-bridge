@@ -44,7 +44,7 @@ export const getResources = async (req: Request, res: Response): Promise<void> =
           select: { name: true },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { uploadDate: 'desc' },
     });
 
     const formatted = resources.map((r) => ({
@@ -64,7 +64,7 @@ export const getResources = async (req: Request, res: Response): Promise<void> =
       academicYear: r.academicYear,
       status: r.status,
       uploadedBy: r.uploadedBy?.name || 'Lecturer',
-      uploadDate: r.createdAt.toISOString().split('T')[0],
+      uploadDate: r.uploadDate.toISOString().split('T')[0],
       downloadsCount: r.downloadsCount,
       downloadUrl: r.fileUrl,
       previewSnippet: r.previewSnippet,

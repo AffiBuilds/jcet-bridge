@@ -14,6 +14,7 @@ import {
   ModerationStatus,
   AttendanceStatus,
   Priority,
+  SubjectCategory,
 } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
@@ -34,7 +35,12 @@ async function main() {
   for (const id of lecturerIds) {
     await prisma.user.upsert({
       where: { idNumber: id },
-      update: { role: Role.LECTURER },
+      update: {
+        passwordHash,
+        isApproved: false,
+        isActive: true,
+        role: Role.LECTURER,
+      },
       create: {
         idNumber: id,
         email: `${id.toLowerCase()}@jcet.ac.in`,
@@ -50,7 +56,12 @@ async function main() {
   // Librarian (approved)
   await prisma.user.upsert({
     where: { idNumber: 'JCET-LIB-001' },
-    update: { role: Role.LIBRARIAN },
+    update: {
+      passwordHash,
+      isApproved: true,
+      isActive: true,
+      role: Role.LIBRARIAN,
+    },
     create: {
       idNumber: 'JCET-LIB-001',
       email: 'jcet-lib-001@jcet.ac.in',
@@ -67,7 +78,12 @@ async function main() {
     const usn = `2JH24CS${String(i).padStart(3, '0')}`;
     await prisma.user.upsert({
       where: { idNumber: usn },
-      update: { role: Role.STUDENT },
+      update: {
+        passwordHash,
+        isApproved: true,
+        isActive: true,
+        role: Role.STUDENT,
+      },
       create: {
         idNumber: usn,
         email: `${usn.toLowerCase()}@jcet.ac.in`,
@@ -121,7 +137,7 @@ async function main() {
         code: sub.code,
         name: sub.name,
         semester: sub.semester,
-        category: sub.category as any,
+        category: sub.category as SubjectCategory,
         isLab: sub.category === 'LAB',
         hasIaCalculator: sub.hasIaCalculator,
       },
@@ -217,7 +233,6 @@ async function main() {
         broadcastWhatsApp: false,
         isPinned: false,
         createdAt: new Date(),
-        updatedAt: new Date(),
       },
     });
   }
