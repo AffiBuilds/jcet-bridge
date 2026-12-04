@@ -33,7 +33,7 @@ export const FloatingChatbot: React.FC<FloatingChatbotProps> = ({ isInside = fal
 
   const handleButtonClick = () => {
     if (!isAuthenticated) {
-      navigate('/auth', {
+      navigate('/login', {
         state: {
           mode: 'login',
           from: '/dashboard/ai-assistant',
@@ -74,7 +74,7 @@ export const FloatingChatbot: React.FC<FloatingChatbotProps> = ({ isInside = fal
   };
 
   const handleLoginRedirect = () => {
-    navigate('/auth', {
+    navigate('/login', {
       state: {
         mode: 'login',
         from: '/dashboard/ai-assistant',

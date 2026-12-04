@@ -1,217 +1,222 @@
-import React from 'react';
-import {
-  TrendingUp,
-  Award,
-  CheckCircle2,
-  AlertTriangle,
-  BookOpen,
-  Calendar,
-  Layers,
-  GraduationCap,
-} from 'lucide-react';
-import { CURRENT_STUDENT, ATTENDANCE_LIST, IA_SCORES } from '../data/mockData';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { AlertCircle, BookOpenCheck, RefreshCw, TrendingUp } from 'lucide-react';
+import { academicsApi, ApiError } from '../services/api';
+import type {
+  AttendanceResponse,
+  AttendanceStatus,
+  IaScoreRecord,
+} from '../types/api';
+import type { DashboardContextType } from './DashboardLayout';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Skeleton } from '../components/ui/Skeleton';
+import { StatusPill, type StatusTone } from '../components/ui/StatusPill';
+import { Tabs } from '../components/ui/Tabs';
+
+type TrackTab = 'attendance' | 'ia';
+
+function attendanceTone(status: AttendanceStatus): StatusTone {
+  if (status === 'SAFE') return 'success';
+  if (status === 'WARNING') return 'warning';
+  return 'danger';
+}
 
 export const TrackRecordView: React.FC = () => {
-  // Semester GPA history for Rohan
-  const semesterHistory = [
-    { sem: '1st Sem (P Cycle)', sgpa: 8.45, credits: 20, status: 'Completed' },
-    { sem: '2nd Sem (C Cycle)', sgpa: 8.60, credits: 20, status: 'Completed' },
-    { sem: '3rd Sem (CSE Core)', sgpa: 8.85, credits: 24, status: 'Completed' },
-    { sem: '4th Sem (CSE Core)', sgpa: 8.70, credits: 24, status: 'Completed' },
-    { sem: '5th Sem (CSE Core)', sgpa: 8.92, credits: 25, status: 'Completed' },
-    { sem: '6th Sem (Current)', sgpa: 8.88, credits: 24, status: 'Ongoing (Predicted)' },
-  ];
+  const { searchQuery } = useOutletContext<DashboardContextType>();
+  const [tab, setTab] = useState<TrackTab>('attendance');
+  const [attendance, setAttendance] = useState<AttendanceResponse | null>(null);
+  const [iaScores, setIaScores] = useState<IaScoreRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const totalEarnedCredits = 113;
-  const currentCgpa = 8.72;
+  const loadTrackRecord = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const [attRes, iaRes] = await Promise.all([
+        academicsApi.getAttendance(),
+        academicsApi.getIaScores(),
+      ]);
+      setAttendance(attRes);
+      setIaScores(iaRes.iaScores);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError ? err.message : 'Unable to load academic track record.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTrackRecord();
+  }, [loadTrackRecord]);
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredAttendance =
+    attendance?.records.filter((r) => r.subjectCode.toLowerCase().includes(q)) || [];
+  const filteredIa = iaScores.filter((s) => s.subjectCode.toLowerCase().includes(q));
+
+  if (loading) {
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-10 w-64 rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <EmptyState
+        icon={<AlertCircle className="w-5 h-5" />}
+        title="Could not load track record"
+        description={errorMsg}
+        action={
+          <Button variant="primary" size="sm" onClick={() => void loadTrackRecord()}>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
-    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
-      
-      {/* Header Banner */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span className="text-xs font-bold uppercase tracking-wider text-[#1b5e4f]">
-              VTU Academic Track Record
-            </span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] mt-1">
-            Performance Ledger & Eligibility
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">
+            Academic Track Record
           </h1>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            USN: <strong className="font-mono text-[#252532]">{CURRENT_STUDENT.usnOrId}</strong> • 
-            {CURRENT_STUDENT.department} • 2022 Scheme
+            Subject-wise attendance and IA-1 / IA-2 marks
           </p>
         </div>
 
-        {/* Quick Highlights */}
-        <div className="flex items-center gap-3">
-          <div className="px-4 py-2.5 rounded-2xl bg-[#E8DDF5] text-center border border-[#d6c4eb]">
-            <div className="text-lg font-extrabold text-[#553b7d] font-['Space_Grotesk']">
-              {currentCgpa}
-            </div>
-            <div className="text-[10px] uppercase font-bold text-[#553b7d]">
-              Cumulative CGPA
-            </div>
-          </div>
-          <div className="px-4 py-2.5 rounded-2xl bg-[#D5EBE5] text-center border border-[#b2ded0]">
-            <div className="text-lg font-extrabold text-[#1b5e4f] font-['Space_Grotesk']">
-              {totalEarnedCredits} / 160
-            </div>
-            <div className="text-[10px] uppercase font-bold text-[#1b5e4f]">
-              VTU Credits
-            </div>
-          </div>
+        <div className="flex items-center gap-2">
+          <Tabs<TrackTab>
+            ariaLabel="Track record sections"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: 'attendance', label: 'Attendance' },
+              { id: 'ia', label: 'IA Scores' },
+            ]}
+          />
+          <Button variant="secondary" size="sm" onClick={() => void loadTrackRecord()}>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
+          </Button>
         </div>
       </div>
 
-      {/* SEMESTER SGPA JOURNEY */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs">
-        <h3 className="text-base font-bold text-[#252532] font-['Space_Grotesk'] mb-4">
-          Semester-Wise SGPA Progression
-        </h3>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {semesterHistory.map((item) => (
-            <div
-              key={item.sem}
-              className={`p-4 rounded-2xl border transition-all text-center ${
-                item.status.includes('Ongoing')
-                  ? 'bg-gradient-to-b from-[#E8DDF5]/40 to-white border-[#C8B4E8]'
-                  : 'bg-[#F8F7FB] border-[#E8DDF5]'
-              }`}
-            >
-              <span className="text-[11px] font-bold text-neutral-500 block truncate">
-                {item.sem.split(' ')[0]} {item.sem.split(' ')[1]}
-              </span>
-              <div className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] my-1">
-                {item.sgpa}
+      {tab === 'attendance' ? (
+        <div className="space-y-4">
+          {attendance && (
+            <Card className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold text-neutral-500">Overall Attendance</p>
+                <div className="flex items-baseline gap-2 mt-1">
+                  <span className="text-2xl font-extrabold text-[#252532]">
+                    {attendance.overall.overallPercentage}%
+                  </span>
+                  <span className="text-xs text-neutral-500">
+                    {attendance.overall.totalAttended} / {attendance.overall.totalHeld} classes
+                  </span>
+                </div>
               </div>
-              <span className="text-[10px] text-neutral-400 block font-mono">
-                {item.credits} Credits
-              </span>
-              <span
-                className={`mt-2 inline-block text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                  item.status === 'Completed'
-                    ? 'bg-[#D5EBE5] text-[#1b5e4f]'
-                    : 'bg-[#F8E7A9] text-[#705809]'
-                }`}
-              >
-                {item.status}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+              <StatusPill
+                tone={attendanceTone(attendance.overall.status)}
+                label={attendance.overall.status}
+              />
+            </Card>
+          )}
 
-      {/* DETAILED ATTENDANCE LEDGER */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs">
-        <div className="flex items-center justify-between mb-4 pb-3 border-b border-neutral-100">
-          <div>
-            <h3 className="text-base font-bold text-[#252532] font-['Space_Grotesk']">
-              Subject-Wise Attendance Ledger (Current 6th Sem)
-            </h3>
-            <p className="text-xs text-neutral-500">
-              Students falling below 75% are liable to be detained as per VTU Statute.
-            </p>
-          </div>
-          <span className="text-xs font-bold text-emerald-800 bg-[#D5EBE5] px-3 py-1 rounded-xl">
-            Eligible for All Exams
-          </span>
+          {filteredAttendance.length > 0 ? (
+            <Card className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#E8DDF5] text-neutral-500">
+                    <th className="py-2.5 pr-4 font-semibold">Subject Code</th>
+                    <th className="py-2.5 pr-4 font-semibold">Attended</th>
+                    <th className="py-2.5 pr-4 font-semibold">Total</th>
+                    <th className="py-2.5 pr-4 font-semibold">Percentage</th>
+                    <th className="py-2.5 font-semibold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E8DDF5]">
+                  {filteredAttendance.map((rec) => (
+                    <tr key={rec.id}>
+                      <td className="py-3 pr-4 font-mono font-bold text-[#252532]">
+                        {rec.subjectCode}
+                      </td>
+                      <td className="py-3 pr-4 font-mono">{rec.attended}</td>
+                      <td className="py-3 pr-4 font-mono">{rec.total}</td>
+                      <td className="py-3 pr-4 font-mono font-semibold">{rec.percentage}%</td>
+                      <td className="py-3">
+                        <StatusPill
+                          tone={attendanceTone(rec.status)}
+                          label={rec.status}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          ) : (
+            <EmptyState
+              icon={<BookOpenCheck className="w-5 h-5" />}
+              title="No attendance records found"
+              description={
+                q
+                  ? `No subjects match "${searchQuery}".`
+                  : 'No attendance records have been posted yet.'
+              }
+            />
+          )}
         </div>
-
-        <div className="overflow-x-auto">
+      ) : filteredIa.length > 0 ? (
+        <Card className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#E8DDF5] text-neutral-400 uppercase font-bold tracking-wider">
-                <th className="pb-3 pl-2">Subject Code & Name</th>
-                <th className="pb-3">Faculty Incharge</th>
-                <th className="pb-3 text-center">Attended / Total</th>
-                <th className="pb-3 text-center">Percentage</th>
-                <th className="pb-3 text-right pr-2">Status</th>
+              <tr className="border-b border-[#E8DDF5] text-neutral-500">
+                <th className="py-2.5 pr-4 font-semibold">Subject Code</th>
+                <th className="py-2.5 pr-4 font-semibold">IA-1</th>
+                <th className="py-2.5 font-semibold">IA-2</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {ATTENDANCE_LIST.map((sub) => (
-                <tr key={sub.code} className="hover:bg-[#F8F7FB] transition-colors">
-                  <td className="py-3.5 pl-2">
-                    <span className="font-mono font-bold text-[#553b7d] mr-2">
-                      {sub.code}
-                    </span>
-                    <span className="font-bold text-[#252532]">{sub.name}</span>
+            <tbody className="divide-y divide-[#E8DDF5]">
+              {filteredIa.map((row) => (
+                <tr key={row.id}>
+                  <td className="py-3 pr-4 font-mono font-bold text-[#252532]">
+                    {row.subjectCode}
                   </td>
-                  <td className="py-3.5 text-neutral-600">{sub.faculty}</td>
-                  <td className="py-3.5 text-center font-mono font-medium">
-                    {sub.attended} / {sub.total} hrs
+                  <td className="py-3 pr-4 font-mono">
+                    {row.ia1 !== null ? row.ia1 : '—'}
                   </td>
-                  <td className="py-3.5 text-center">
-                    <div className="inline-flex items-center gap-2">
-                      <span className="font-bold text-[#252532]">{sub.percentage}%</span>
-                      <div className="w-16 h-2 rounded-full bg-neutral-100 overflow-hidden hidden sm:block">
-                        <div
-                          className={`h-full rounded-full ${
-                            sub.percentage < 80 ? 'bg-[#F8E7A9]' : 'bg-[#C8B4E8]'
-                          }`}
-                          style={{ width: `${sub.percentage}%` }}
-                        />
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3.5 text-right pr-2">
-                    {sub.status === 'safe' ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-[#D5EBE5] px-2.5 py-1 rounded-full">
-                        <CheckCircle2 className="w-3 h-3" /> Safe (&gt;85%)
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-[#F8E7A9] px-2.5 py-1 rounded-full">
-                        <AlertTriangle className="w-3 h-3" /> Monitor (75-80%)
-                      </span>
-                    )}
+                  <td className="py-3 font-mono">
+                    {row.ia2 !== null ? row.ia2 : '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* CONTINUOUS INTERNAL EVALUATION (CIE / IA) MATRIX */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs">
-        <h3 className="text-base font-bold text-[#252532] font-['Space_Grotesk'] mb-4">
-          Continuous Internal Evaluation (CIE) Marks Breakdown
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {IA_SCORES.map((score) => (
-            <div
-              key={score.subjectCode}
-              className="p-4 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-[#7c51b0]">
-                  {score.subjectCode}
-                </span>
-                <span className="text-xs font-extrabold text-[#252532]">
-                  Avg: {score.average} / {score.maxMarks}
-                </span>
-              </div>
-              <h4 className="text-xs font-bold text-[#252532] truncate">
-                {score.subjectName}
-              </h4>
-              <div className="flex items-center justify-between text-xs text-neutral-600 pt-2 border-t border-[#E8DDF5]">
-                <span>IA-1: <strong>{score.ia1} / 30</strong></span>
-                <span>IA-2: <strong>{score.ia2} / 30</strong></span>
-                <span className="text-emerald-700 font-bold">
-                  {score.trend === 'up' ? '↗ Improved' : '→ Consistent'}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
+        </Card>
+      ) : (
+        <EmptyState
+          icon={<TrendingUp className="w-5 h-5" />}
+          title="No IA scores found"
+          description={
+            q
+              ? `No subjects match "${searchQuery}".`
+              : 'No IA-1 or IA-2 scores have been recorded yet.'
+          }
+        />
+      )}
     </div>
   );
 };

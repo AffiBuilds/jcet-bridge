@@ -3,57 +3,111 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
-import { ProtectedRoute } from './components/ProtectedRoute';
+import {
+  RedirectIfAuthenticated,
+  RequireAdmin,
+  RequireAuth,
+  RequireRole,
+} from './components/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
-import { AuthPage } from './pages/AuthPage';
-import { DashboardLayout } from './pages/DashboardLayout';
-import { DashboardHome } from './pages/DashboardHome';
-import { ResourcesView } from './pages/ResourcesView';
-import { AssignmentsView } from './pages/AssignmentsView';
-import { IaPapersView } from './pages/IaPapersView';
-import { TrackRecordView } from './pages/TrackRecordView';
-import { AiAssistantView } from './pages/AiAssistantView';
-import { AnnouncementsView } from './pages/AnnouncementsView';
-import { SettingsView } from './pages/SettingsView';
+import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({
+    default: m.AdminDashboardPage,
+  }))
+);
+const DashboardLayout = lazy(() =>
+  import('./pages/DashboardLayout').then((m) => ({ default: m.DashboardLayout }))
+);
+const DashboardHome = lazy(() =>
+  import('./pages/DashboardHome').then((m) => ({ default: m.DashboardHome }))
+);
+const TrackRecordView = lazy(() =>
+  import('./pages/TrackRecordView').then((m) => ({ default: m.TrackRecordView }))
+);
+const AnnouncementsView = lazy(() =>
+  import('./pages/AnnouncementsView').then((m) => ({ default: m.AnnouncementsView }))
+);
+const SettingsView = lazy(() =>
+  import('./pages/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div className="min-h-screen flex items-center justify-center bg-[#F8F7FB] dark:bg-neutral-950">
+    <div className="w-6 h-6 border-2 border-[#7C51B0] border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
-            {/* 1. Landing Page */}
-            <Route path="/" element={<LandingPage />} />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<LandingPage />} />
+              <Route
+                path="/login"
+                element={
+                  <RedirectIfAuthenticated>
+                    <LoginPage />
+                  </RedirectIfAuthenticated>
+                }
+              />
+              <Route
+                path="/signup"
+                element={
+                  <RedirectIfAuthenticated>
+                    <SignupPage />
+                  </RedirectIfAuthenticated>
+                }
+              />
 
-            {/* 2. Login & Registration Page */}
-            <Route path="/auth" element={<AuthPage />} />
+              {/* Hidden Admin Routes (not linked anywhere) */}
+              <Route path="/admin/login" element={<AdminLoginPage />} />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAdmin>
+                    <AdminDashboardPage />
+                  </RequireAdmin>
+                }
+              />
 
-            {/* 3. Protected Student Home Dashboard and sub-views */}
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute>
-                  <DashboardLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<DashboardHome />} />
-              <Route path="resources" element={<ResourcesView />} />
-              <Route path="assignments" element={<AssignmentsView />} />
-              <Route path="ia-papers" element={<IaPapersView />} />
-              <Route path="track-record" element={<TrackRecordView />} />
-              <Route path="ai-assistant" element={<AiAssistantView />} />
-              <Route path="announcements" element={<AnnouncementsView />} />
-              <Route path="settings" element={<SettingsView />} />
-            </Route>
+              {/* Protected Dashboard Routes (real-data pages only) */}
+              <Route
+                path="/dashboard"
+                element={
+                  <RequireAuth>
+                    <DashboardLayout />
+                  </RequireAuth>
+                }
+              >
+                <Route index element={<DashboardHome />} />
+                <Route
+                  path="track-record"
+                  element={
+                    <RequireRole roles={['STUDENT']}>
+                      <TrackRecordView />
+                    </RequireRole>
+                  }
+                />
+                <Route path="announcements" element={<AnnouncementsView />} />
+                <Route path="settings" element={<SettingsView />} />
+              </Route>
 
-            {/* Catch-all route */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* Catch-all route */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

@@ -1,184 +1,194 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import {
-  Bell,
-  Calendar,
-  AlertCircle,
-  FileText,
-  Download,
-  Share2,
-  CheckCircle2,
-  ChevronRight,
-} from 'lucide-react';
-import { ANNOUNCEMENTS } from '../data/mockData';
-import { Announcement } from '../types';
+import { AlertCircle, Bell, ExternalLink, RefreshCw } from 'lucide-react';
+import { announcementsApi, ApiError } from '../services/api';
+import type { AnnouncementItem } from '../types/api';
+import type { DashboardContextType } from './DashboardLayout';
 import { Modal } from '../components/Modal';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Select } from '../components/ui/Select';
+import { Skeleton } from '../components/ui/Skeleton';
+import { StatusPill } from '../components/ui/StatusPill';
+import { Toast } from '../components/ui/Toast';
 
 export const AnnouncementsView: React.FC = () => {
-  const { searchQuery } = useOutletContext<{ searchQuery: string }>();
-  const [selectedNotice, setSelectedNotice] = useState<Announcement | null>(null);
+  const { searchQuery } = useOutletContext<DashboardContextType>();
+
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [selected, setSelected] = useState<AnnouncementItem | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  const filtered = ANNOUNCEMENTS.filter(
-    (a) =>
-      a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const loadAnnouncements = useCallback(async (showToast = false) => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await announcementsApi.getAnnouncements();
+      setAnnouncements(res.announcements);
+      if (showToast) setToastMsg('Announcements refreshed.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError ? err.message : 'Unable to load announcements.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const handleDownloadNotice = (filename: string) => {
-    setToastMsg(`Downloaded official notification: ${filename}`);
-    setTimeout(() => setToastMsg(null), 3000);
-  };
+  useEffect(() => {
+    void loadAnnouncements();
+  }, [loadAnnouncements]);
+
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set(announcements.map((a) => a.category)));
+    return [
+      { value: 'ALL', label: 'All categories' },
+      ...unique.map((c) => ({ value: c, label: c })),
+    ];
+  }, [announcements]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return announcements.filter((a) => {
+      const matchesCat = categoryFilter === 'ALL' || a.category === categoryFilter;
+      const matchesQuery =
+        !q ||
+        a.title.toLowerCase().includes(q) ||
+        a.content.toLowerCase().includes(q) ||
+        a.author.toLowerCase().includes(q);
+      return matchesCat && matchesQuery;
+    });
+  }, [announcements, categoryFilter, searchQuery]);
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-64 rounded-xl" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <EmptyState
+        icon={<AlertCircle className="w-5 h-5" />}
+        title="Could not load announcements"
+        description={errorMsg}
+        action={
+          <Button variant="primary" size="sm" onClick={() => void loadAnnouncements()}>
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      
-      {/* Toast */}
-      {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#252532] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-xs sm:text-sm">
-          <Download className="w-4 h-4 text-[#C8B4E8]" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
-      {/* Header Banner */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-800">
-              Campus Notice Board
-            </span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] mt-1">
-            Official JCET Announcements
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">
+            Announcements
           </h1>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Verified circulars from Examination Cell, Office of Dean Academics, and Department HoDs.
+            Official notices from CSE faculty and administration
           </p>
         </div>
 
-        <span className="text-xs px-3 py-1.5 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] font-semibold text-neutral-600">
-          Last Synchronized: Nov 02, 2026
-        </span>
-      </div>
-
-      {/* Notices Stream */}
-      <div className="space-y-4">
-        {filtered.map((item) => (
-          <div
-            key={item.id}
-            className={`p-6 rounded-3xl bg-white border transition-all ${
-              item.isUrgent
-                ? 'border-rose-200 shadow-sm'
-                : 'border-[#E8DDF5] shadow-xs hover:border-[#C8B4E8]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                    item.isUrgent
-                      ? 'bg-rose-100 text-rose-800'
-                      : 'bg-[#D5EBE5] text-[#1b5e4f]'
-                  }`}
-                >
-                  {item.category}
-                </span>
-
-                {item.isUrgent && (
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> Urgent Notice
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-neutral-400">
-                <Calendar className="w-3.5 h-3.5" />
-                <span>{item.date}</span>
-              </div>
-            </div>
-
-            <h3 className="text-base sm:text-lg font-bold text-[#252532] mb-2 font-['Space_Grotesk']">
-              {item.title}
-            </h3>
-
-            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mb-4">
-              {item.content}
-            </p>
-
-            <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-neutral-400">
-                Issued by: <strong className="text-neutral-700">{item.author}</strong>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {item.attachmentName && (
-                  <button
-                    onClick={() => handleDownloadNotice(item.attachmentName!)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] hover:bg-[#E8DDF5] text-xs font-semibold text-[#252532] transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Circular PDF</span>
-                  </button>
-                )}
-
-                <button
-                  onClick={() => setSelectedNotice(item)}
-                  className="px-4 py-1.5 rounded-xl bg-[#C8B4E8] hover:bg-[#baa0e2] text-xs font-bold text-[#252532] transition-colors"
-                >
-                  View Details
-                </button>
-              </div>
-            </div>
+        <div className="flex items-center gap-2">
+          <div className="w-44">
+            <Select
+              aria-label="Filter announcements by category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              options={categories}
+            />
           </div>
-        ))}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadAnnouncements(true)}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
+          </Button>
+        </div>
       </div>
 
-      {/* Notice Detail Modal */}
-      <Modal
-        isOpen={!!selectedNotice}
-        onClose={() => setSelectedNotice(null)}
-        title={selectedNotice?.title || 'Notice'}
-        subtitle={`Issued by ${selectedNotice?.author} on ${selectedNotice?.date}`}
-      >
-        {selectedNotice && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs sm:text-sm text-neutral-700 leading-relaxed">
-              {selectedNotice.content}
-            </div>
-
-            {selectedNotice.attachmentName && (
-              <div className="p-4 rounded-2xl border border-dashed border-[#C8B4E8] flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs">
-                  <FileText className="w-4 h-4 text-[#7c51b0]" />
-                  <span className="font-mono">{selectedNotice.attachmentName}</span>
+      {filtered.length > 0 ? (
+        <div className="space-y-4">
+          {filtered.map((item) => (
+            <Card key={item.id} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-bold text-[#252532]">{item.title}</h2>
+                  <Badge tone="purple">{item.category}</Badge>
+                  {item.isUrgent && <StatusPill tone="warning" label="Urgent" />}
+                  {item.isPinned && <StatusPill tone="info" label="Pinned" />}
                 </div>
-                <button
-                  onClick={() => {
-                    handleDownloadNotice(selectedNotice.attachmentName!);
-                    setSelectedNotice(null);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-[#D5EBE5] text-xs font-bold text-[#195244]"
-                >
-                  Download Circular
-                </button>
+                <span className="text-xs text-neutral-500">{item.date}</span>
               </div>
-            )}
 
-            <div className="flex justify-end pt-2">
-              <button
-                onClick={() => setSelectedNotice(null)}
-                className="px-5 py-2 rounded-xl bg-neutral-100 text-xs font-semibold text-neutral-700"
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                {item.content}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E8DDF5]">
+                <span className="text-xs text-neutral-500">Posted by {item.author}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelected(item)}
+                >
+                  Read notice
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={<Bell className="w-5 h-5" />}
+          title="No announcements found"
+          description="There are no notices matching the current filter."
+        />
+      )}
+
+      <Modal
+        isOpen={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected?.title || 'Announcement'}
+        subtitle={
+          selected ? `${selected.category} · ${selected.date} · ${selected.author}` : undefined
+        }
+      >
+        {selected && (
+          <div className="space-y-4 text-sm text-[#252532]">
+            <p className="leading-relaxed whitespace-pre-line">{selected.content}</p>
+            {selected.attachmentUrl && (
+              <a
+                href={selected.attachmentUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C51B0] hover:underline"
               >
-                Close
-              </button>
-            </div>
+                <span>{selected.attachmentName || 'View attachment'}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
           </div>
         )}
       </Modal>
 
+      <Toast message={toastMsg} onClose={() => setToastMsg(null)} />
     </div>
   );
 };

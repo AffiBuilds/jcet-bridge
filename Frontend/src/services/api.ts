@@ -1,246 +1,168 @@
-/**
- * Frontend API Service Client
- *
- * Connects React views to the high-concurrency Express & Socket.io backend (`http://localhost:5000/api`).
- *
- * Resilience Strategy:
- * - Automatically injects JWT Bearer tokens into request headers.
- * - If the backend server is temporarily unreachable, falls back seamlessly to initial verified data
- *   so students can continue reading notes and syllabus offline.
- */
+import type {
+  AdminLoginRequest,
+  AdminLoginResponse,
+  AnnouncementsResponse,
+  ApproveUserResponse,
+  AttendanceResponse,
+  IaScoresResponse,
+  LoginRequest,
+  LoginResponse,
+  MeResponse,
+  PendingUsersResponse,
+  RegisterRequest,
+  RegisterResponse,
+  RejectUserRequest,
+  RejectUserResponse,
+} from '../types/api';
 
-import {
-  ATTENDANCE_LIST,
-  IA_SCORES,
-  ASSIGNMENTS,
-  ACADEMIC_RESOURCES,
-  IA_PAPERS,
-  ANNOUNCEMENTS,
-  CURRENT_STUDENT,
-} from '../data/mockData';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 
-// API base URL configured from Vite environment or default localhost:5000
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const AUTH_TOKEN_KEY = 'jcet_auth_token';
+export const ADMIN_TOKEN_KEY = 'jcet_admin_token';
 
-/**
- * Retrieves the stored JWT authentication token from localStorage
- */
-const getAuthToken = (): string | null => {
-  return localStorage.getItem('jcet_auth_token');
-};
+export class ApiError extends Error {
+  status: number;
 
-/**
- * Helper to execute fetch requests with automatic JSON parsing and Bearer token injection
- */
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = getAuthToken();
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+export function setAuthToken(token: string): void {
+  localStorage.setItem(AUTH_TOKEN_KEY, token);
+}
+
+export function clearAuthToken(): void {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+}
+
+export function getAdminToken(): string | null {
+  return sessionStorage.getItem(ADMIN_TOKEN_KEY);
+}
+
+export function setAdminToken(token: string): void {
+  sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+}
+
+export function clearAdminToken(): void {
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+}
+
+type TokenScope = 'user' | 'admin' | 'none';
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  tokenScope: TokenScope = 'user'
+): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
+    ...(options.headers as Record<string, string> | undefined),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (tokenScope === 'user') {
+    const token = getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } else if (tokenScope === 'admin') {
+    const adminToken = getAdminToken();
+    if (adminToken) {
+      headers['Authorization'] = `Bearer ${adminToken}`;
+    }
   }
 
-  const url = `${API_BASE_URL}${endpoint}`;
-
-  const response = await fetch(url, {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
   });
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const data = (await response.json()) as { message?: string; error?: string };
+      if (data.message) {
+        message = data.message;
+      } else if (data.error) {
+        message = data.error;
+      }
+    } catch {
+      // Keep default status message when response body is not JSON.
+    }
+    throw new ApiError(response.status, message);
   }
 
-  return response.json();
+  return (await response.json()) as T;
 }
 
-// -----------------------------------------------------------------------------
-// 1. Authentication Endpoints
-// -----------------------------------------------------------------------------
-
 export const authApi = {
-  /**
-   * Log in student or faculty with USN and password
-   */
-  login: async (usnOrId: string, pass: string) => {
-    try {
-      const data = await request<{ message: string; token: string; user: any }>('/auth/login', {
+  login: (payload: LoginRequest): Promise<LoginResponse> =>
+    request<LoginResponse>(
+      '/auth/login',
+      {
         method: 'POST',
-        body: JSON.stringify({ usnOrId, password: pass }),
-      });
-      localStorage.setItem('jcet_auth_token', data.token);
-      localStorage.setItem('jcet_auth_logged_in', 'true');
-      return data;
-    } catch (err) {
-      console.warn('Backend login unavailable, using client session fallback:', err);
-      // Fallback for offline demo
-      localStorage.setItem('jcet_auth_logged_in', 'true');
-      return { token: 'mock_token', user: CURRENT_STUDENT };
-    }
-  },
+        body: JSON.stringify(payload),
+      },
+      'none'
+    ),
 
-  /**
-   * Register a new student account
-   */
-  register: async (userData: any) => {
-    return request<{ message: string; token: string; user: any }>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(userData),
-    });
-  },
+  register: (payload: RegisterRequest): Promise<RegisterResponse> =>
+    request<RegisterResponse>(
+      '/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'none'
+    ),
 
-  /**
-   * Fetch logged-in user profile
-   */
-  getMe: async () => {
-    try {
-      return await request<{ user: any }>('/auth/me');
-    } catch {
-      return { user: CURRENT_STUDENT };
-    }
-  },
+  getMe: (): Promise<MeResponse> =>
+    request<MeResponse>('/auth/me', { method: 'GET' }, 'user'),
 };
 
-// -----------------------------------------------------------------------------
-// 2. Academic Records (Attendance & IA Scores)
-// -----------------------------------------------------------------------------
+export const adminApi = {
+  login: (payload: AdminLoginRequest): Promise<AdminLoginResponse> =>
+    request<AdminLoginResponse>(
+      '/admin/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'none'
+    ),
+
+  getPendingUsers: (): Promise<PendingUsersResponse> =>
+    request<PendingUsersResponse>('/admin/users/pending', { method: 'GET' }, 'admin'),
+
+  approveUser: (id: string): Promise<ApproveUserResponse> =>
+    request<ApproveUserResponse>(`/admin/users/${id}/approve`, { method: 'POST' }, 'admin'),
+
+  rejectUser: (id: string, payload: RejectUserRequest = {}): Promise<RejectUserResponse> =>
+    request<RejectUserResponse>(
+      `/admin/users/${id}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      'admin'
+    ),
+};
 
 export const academicsApi = {
-  /**
-   * Fetch subject-wise attendance statistics
-   */
-  getAttendance: async () => {
-    try {
-      const res = await request<{ overall: any; records: any[] }>('/academics/attendance');
-      return res.records;
-    } catch {
-      return ATTENDANCE_LIST;
-    }
-  },
+  getAttendance: (): Promise<AttendanceResponse> =>
+    request<AttendanceResponse>('/academics/attendance', { method: 'GET' }, 'user'),
 
-  /**
-   * Fetch Continuous Internal Evaluation (IA) test scores
-   */
-  getIaScores: async () => {
-    try {
-      const res = await request<{ iaScores: any[] }>('/academics/ia-scores');
-      return res.iaScores;
-    } catch {
-      return IA_SCORES;
-    }
-  },
+  getIaScores: (): Promise<IaScoresResponse> =>
+    request<IaScoresResponse>('/academics/ia-scores', { method: 'GET' }, 'user'),
 };
-
-// -----------------------------------------------------------------------------
-// 3. Coursework Assignments
-// -----------------------------------------------------------------------------
-
-export const assignmentsApi = {
-  /**
-   * Fetch all upcoming and active assignments
-   */
-  getAssignments: async () => {
-    try {
-      const res = await request<{ assignments: any[] }>('/assignments');
-      return res.assignments;
-    } catch {
-      return ASSIGNMENTS;
-    }
-  },
-
-  /**
-   * Submit assignment coursework
-   */
-  submit: async (assignmentId: string, fileUrl: string) => {
-    return request(`/assignments/${assignmentId}/submit`, {
-      method: 'POST',
-      body: JSON.stringify({ fileUrl }),
-    });
-  },
-};
-
-// -----------------------------------------------------------------------------
-// 4. Academic Resources & IA Papers
-// -----------------------------------------------------------------------------
-
-export const resourcesApi = {
-  /**
-   * Fetch verified lecture notes, syllabi, and lab manuals
-   */
-  getResources: async (filters: { department?: string; semester?: number; type?: string; search?: string } = {}) => {
-    try {
-      const query = new URLSearchParams();
-      if (filters.department) query.set('department', filters.department);
-      if (filters.semester) query.set('semester', String(filters.semester));
-      if (filters.type && filters.type !== 'All') query.set('type', filters.type);
-      if (filters.search) query.set('search', filters.search);
-
-      const res = await request<{ resources: any[] }>(`/resources?${query.toString()}`);
-      return res.resources;
-    } catch {
-      return ACADEMIC_RESOURCES;
-    }
-  },
-
-  /**
-   * Fetch previous Internal Assessment (IA) question papers archive
-   */
-  getIaPapers: async (filters: { scheme?: string; iaType?: string; semester?: number } = {}) => {
-    try {
-      const query = new URLSearchParams();
-      if (filters.scheme && filters.scheme !== 'All') query.set('scheme', filters.scheme);
-      if (filters.iaType && filters.iaType !== 'All') query.set('iaType', filters.iaType);
-      if (filters.semester) query.set('semester', String(filters.semester));
-
-      const res = await request<{ papers: any[] }>(`/ia-papers?${query.toString()}`);
-      return res.papers;
-    } catch {
-      return IA_PAPERS;
-    }
-  },
-};
-
-// -----------------------------------------------------------------------------
-// 5. Campus Announcements & Alerts
-// -----------------------------------------------------------------------------
 
 export const announcementsApi = {
-  /**
-   * Fetch latest college announcements
-   */
-  getAnnouncements: async () => {
-    try {
-      const res = await request<{ announcements: any[] }>('/announcements');
-      return res.announcements;
-    } catch {
-      return ANNOUNCEMENTS;
-    }
-  },
+  getAnnouncements: (): Promise<AnnouncementsResponse> =>
+    request<AnnouncementsResponse>('/announcements', { method: 'GET' }, 'user'),
 };
-
-// -----------------------------------------------------------------------------
-// 6. Local RAG & Ollama AI Academic Assistant
-// -----------------------------------------------------------------------------
-
-export const aiAssistantApi = {
-  /**
-   * Send question to Local RAG backend
-   */
-  askQuestion: async (question: string, subjectCode?: string) => {
-    return request<{
-      answer: string;
-      sources: string[];
-      suggestedFollowUps?: string[];
-      executionTimeMs: number;
-      engine: string;
-    }>('/ai/chat', {
-      method: 'POST',
-      body: JSON.stringify({ question, subjectCode }),
-    });
-  },
-};
-
