@@ -12,6 +12,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
+import type { AuthenticatedRequest } from './auth.middleware.js';
 
 /**
  * High-Capacity Rate Limiter for Authentication Endpoints (Login & Register)
@@ -49,6 +50,23 @@ export const generalTrafficLimiter = rateLimit({
     status: 429,
     error: 'Too Many Requests',
     message: 'Server traffic limit reached for this session. Please wait shortly.',
+  },
+});
+
+/**
+ * Per-user Upload Rate Limiter
+ * Prevents storage abuse on resource, paper, assignment, and submission upload routes.
+ */
+export const uploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: AuthenticatedRequest) => req.user?.userId || req.ip || 'anonymous',
+  message: {
+    status: 429,
+    error: 'Too Many Requests',
+    message: 'Upload rate limit exceeded. Please wait before uploading again.',
   },
 });
 

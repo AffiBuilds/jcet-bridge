@@ -23,6 +23,28 @@ if (jwtSecret === adminJwtSecret) {
   );
 }
 
+const cloudinaryCloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+const cloudinaryApiKey = process.env.CLOUDINARY_API_KEY?.trim();
+const cloudinaryApiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+if (!cloudinaryCloudName) {
+  throw new Error('FATAL: CLOUDINARY_CLOUD_NAME environment variable is required.');
+}
+if (!cloudinaryApiKey) {
+  throw new Error('FATAL: CLOUDINARY_API_KEY environment variable is required.');
+}
+if (!cloudinaryApiSecret) {
+  throw new Error('FATAL: CLOUDINARY_API_SECRET environment variable is required.');
+}
+
+const parsedMaxUploadMb = process.env.MAX_UPLOAD_MB
+  ? parseInt(process.env.MAX_UPLOAD_MB, 10)
+  : 20;
+
+if (!Number.isFinite(parsedMaxUploadMb) || parsedMaxUploadMb <= 0) {
+  throw new Error('FATAL: MAX_UPLOAD_MB must be a positive integer.');
+}
+
 export const ENV = {
   PORT: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -33,6 +55,10 @@ export const ENV = {
   ADMIN_JWT_SECRET: adminJwtSecret,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   ADMIN_JWT_EXPIRES_IN: '2h',
+  CLOUDINARY_CLOUD_NAME: cloudinaryCloudName,
+  CLOUDINARY_API_KEY: cloudinaryApiKey,
+  CLOUDINARY_API_SECRET: cloudinaryApiSecret,
+  MAX_UPLOAD_MB: parsedMaxUploadMb,
   OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
   OLLAMA_MODEL: process.env.OLLAMA_MODEL || 'llama3.2:latest',
   // PLACEHOLDER: real faculty/librarian ID formats to be confirmed with administration
