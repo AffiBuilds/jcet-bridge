@@ -22,6 +22,12 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Bulk Import Artifacts
+manifest.csv
+*/manifest.csv
+import-report.*
+*/import-report.*
+
 # OS Artifacts
 .DS_Store
 Thumbs.db

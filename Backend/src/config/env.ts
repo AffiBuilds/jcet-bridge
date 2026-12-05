@@ -45,6 +45,13 @@ if (!Number.isFinite(parsedMaxUploadMb) || parsedMaxUploadMb <= 0) {
   throw new Error('FATAL: MAX_UPLOAD_MB must be a positive integer.');
 }
 
+const staffSignupCode = process.env.STAFF_SIGNUP_CODE?.trim();
+if (!staffSignupCode || staffSignupCode.length < 12) {
+  throw new Error(
+    'FATAL: STAFF_SIGNUP_CODE environment variable is missing or shorter than 12 characters.'
+  );
+}
+
 export const ENV = {
   PORT: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -59,6 +66,7 @@ export const ENV = {
   CLOUDINARY_API_KEY: cloudinaryApiKey,
   CLOUDINARY_API_SECRET: cloudinaryApiSecret,
   MAX_UPLOAD_MB: parsedMaxUploadMb,
+  STAFF_SIGNUP_CODE: staffSignupCode,
   OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
   OLLAMA_MODEL: process.env.OLLAMA_MODEL || 'llama3.2:latest',
   // PLACEHOLDER: real faculty/librarian ID formats to be confirmed with administration

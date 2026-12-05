@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { ENV } from './env.js';
 
@@ -33,6 +34,7 @@ export const registerSchema = z
     semester: z.coerce.number().int().min(1).max(8).optional(),
     section: z.string().trim().max(5).transform((v) => v.toUpperCase()).optional(),
     phone: z.string().trim().max(20).optional(),
+    staffCode: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.role === 'STUDENT') {
@@ -84,3 +86,22 @@ export const adminLoginSchema = z.object({
     }),
   password: z.string().min(1, 'Password is required'),
 });
+
+/**
+ * Constant-time comparison for lecturer staff signup access code.
+ */
+export function verifyStaffSignupCode(
+  provided: string | undefined,
+  expected: string
+): boolean {
+  if (!provided || !expected) {
+    return false;
+  }
+  const providedBuf = Buffer.from(provided, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) {
+    crypto.timingSafeEqual(expectedBuf, expectedBuf);
+    return false;
+  }
+  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}

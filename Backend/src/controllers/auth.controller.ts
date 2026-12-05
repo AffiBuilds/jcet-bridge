@@ -18,6 +18,7 @@ import {
   deriveAdmissionYear,
   loginSchema,
   registerSchema,
+  verifyStaffSignupCode,
 } from '../config/identity.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
@@ -38,6 +39,17 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
     }
 
     const data = parsed.data;
+
+    if (
+      data.role === 'LECTURER' &&
+      !verifyStaffSignupCode(data.staffCode, ENV.STAFF_SIGNUP_CODE)
+    ) {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: 'Invalid staff access code.',
+      });
+      return;
+    }
 
     // Check for duplicate accounts
     const existing = await prisma.user.findFirst({
@@ -60,6 +72,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
 
     const passwordHash = await bcrypt.hash(data.password, 10);
     const isStudent = data.role === 'STUDENT';
+    const isApproved = data.role === 'STUDENT' || data.role === 'LECTURER';
     const admissionYear = isStudent ? deriveAdmissionYear(data.idNumber) : null;
 
     const newUser = await prisma.user.create({
@@ -69,7 +82,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         passwordHash,
         name: data.name,
         role: data.role as Role,
-        isApproved: isStudent, // Students auto-approved; Lecturer/Librarian require admin approval
+        isApproved, // Students auto-approved; Lecturers approved with valid staffCode; Librarians require admin approval
         isActive: true,
         semester: isStudent ? data.semester : null,
         section: isStudent ? data.section : null,

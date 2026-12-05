@@ -14,6 +14,7 @@ export type StorageKind = 'resources' | 'papers' | 'assignments' | 'submissions'
 export interface UploadBufferOptions {
   folder: string;
   baseName: string;
+  publicId?: string;
 }
 
 export interface UploadedFileResult {
@@ -28,14 +29,15 @@ export function buildStorageFolder(kind: StorageKind, subjectCode: string): stri
 
 /**
  * Streams an in-memory buffer to Cloudinary using resource_type: "raw".
- * Always generates a server-side public_id; never uses the user's filename.
+ * Always generates a server-side public_id (or uses a caller-provided deterministic id);
+ * never uses the user's filename.
  */
 export function uploadBuffer(
   buffer: Buffer,
   options: UploadBufferOptions
 ): Promise<UploadedFileResult> {
   const safePrefix = options.baseName.replace(/[^a-zA-Z0-9_-]/g, '') || 'file';
-  const publicId = `${safePrefix}-${crypto.randomUUID()}`;
+  const publicId = options.publicId || `${safePrefix}-${crypto.randomUUID()}`;
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
