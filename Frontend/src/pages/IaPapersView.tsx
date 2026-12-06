@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { AlertCircle, ExternalLink, FileText, RefreshCw, Upload } from 'lucide-react';
+import { AlertCircle, Download, Eye, FileText, RefreshCw, RotateCcw, Search, Upload } from 'lucide-react';
 import { ApiError, papersApi, subjectsApi } from '../services/api';
 import type { PaperCategory, PaperItem, SubjectItem } from '../types/api';
 import type { DashboardContextType } from './DashboardLayout';
 import { useAuth } from '../context/AuthContext';
+import {
+  FilePreviewModal,
+  downloadFileWithName,
+  type PreviewFileTarget,
+} from '../components/FilePreviewModal';
 import { UploadFileField } from '../components/uploads/UploadFileField';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -39,6 +44,9 @@ export const IaPapersView: React.FC = () => {
   const [subjectCode, setSubjectCode] = useState('All');
   const [category, setCategory] = useState<PaperCategory | 'All'>('All');
   const [year, setYear] = useState('All');
+  const [localSearch, setLocalSearch] = useState('');
+  const [previewTarget, setPreviewTarget] = useState<PreviewFileTarget | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -87,7 +95,7 @@ export const IaPapersView: React.FC = () => {
   }, [loadPapers]);
 
   const filtered = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = (localSearch || searchQuery).trim().toLowerCase();
     return papers.filter((paper) => {
       const matchesSubject = subjectCode === 'All' || paper.subjectCode === subjectCode;
       const matchesYear = year === 'All' || paper.academicYear === year;
@@ -95,10 +103,26 @@ export const IaPapersView: React.FC = () => {
         !query ||
         paper.subjectName.toLowerCase().includes(query) ||
         paper.subjectCode.toLowerCase().includes(query) ||
-        paper.academicYear.toLowerCase().includes(query);
+        paper.academicYear.toLowerCase().includes(query) ||
+        paper.category.toLowerCase().includes(query);
       return matchesSubject && matchesYear && matchesSearch;
     });
-  }, [papers, searchQuery, subjectCode, year]);
+  }, [papers, searchQuery, localSearch, subjectCode, year]);
+
+  const hasActiveFilters =
+    semester !== 'All' ||
+    subjectCode !== 'All' ||
+    category !== 'All' ||
+    year !== 'All' ||
+    Boolean(localSearch.trim());
+
+  const resetFilters = () => {
+    setSemester('All');
+    setSubjectCode('All');
+    setCategory('All');
+    setYear('All');
+    setLocalSearch('');
+  };
 
   const ownPapers = filtered.filter((paper) => paper.uploadedBy === user?.name);
   const subjectOptions = [
@@ -236,7 +260,24 @@ export const IaPapersView: React.FC = () => {
           {ownPapers.length ? (
             <div className="space-y-3">
               {ownPapers.map((paper) => (
-                <PaperCard key={paper.id} paper={paper} />
+                <PaperCard
+                  key={paper.id}
+                  paper={paper}
+                  onPreview={setPreviewTarget}
+                  downloading={downloadingId === paper.id}
+                  onDownload={async (p) => {
+                    if (!p.fileUrl) return;
+                    setDownloadingId(p.id);
+                    try {
+                      await downloadFileWithName(
+                        p.fileUrl,
+                        `${p.subjectCode}_${p.category}_${p.academicYear}`
+                      );
+                    } finally {
+                      setDownloadingId(null);
+                    }
+                  }}
+                />
               ))}
             </div>
           ) : (
@@ -247,43 +288,63 @@ export const IaPapersView: React.FC = () => {
         </section>
       )}
 
-      <Card className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <Select
-          aria-label="Filter papers by semester"
-          value={semester}
-          onChange={(event) => {
-            setSemester(event.target.value);
-            setSubjectCode('All');
-          }}
-          options={[
-            { value: 'All', label: 'All semesters' },
-            ...Array.from({ length: 8 }, (_, index) => ({
-              value: String(index + 1),
-              label: `Semester ${index + 1}`,
-            })),
-          ]}
-        />
-        <Select
-          aria-label="Filter papers by subject"
-          value={subjectCode}
-          onChange={(event) => setSubjectCode(event.target.value)}
-          options={subjectOptions}
-        />
-        <Select
-          aria-label="Filter papers by category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value as PaperCategory | 'All')}
-          options={PAPER_CATEGORIES}
-        />
-        <Select
-          aria-label="Filter papers by year"
-          value={year}
-          onChange={(event) => setYear(event.target.value)}
-          options={[
-            { value: 'All', label: 'All years' },
-            ...years.map((item) => ({ value: item, label: item })),
-          ]}
-        />
+      <Card className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Select
+            aria-label="Filter papers by semester"
+            value={semester}
+            onChange={(event) => {
+              setSemester(event.target.value);
+              setSubjectCode('All');
+            }}
+            options={[
+              { value: 'All', label: 'All semesters' },
+              ...Array.from({ length: 8 }, (_, index) => ({
+                value: String(index + 1),
+                label: `Semester ${index + 1}`,
+              })),
+            ]}
+          />
+          <Select
+            aria-label="Filter papers by subject"
+            value={subjectCode}
+            onChange={(event) => setSubjectCode(event.target.value)}
+            options={subjectOptions}
+          />
+          <Select
+            aria-label="Filter papers by category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value as PaperCategory | 'All')}
+            options={PAPER_CATEGORIES}
+          />
+          <Select
+            aria-label="Filter papers by year"
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+            options={[
+              { value: 'All', label: 'All years' },
+              ...years.map((item) => ({ value: item, label: item })),
+            ]}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <Input
+              aria-label="Search papers"
+              value={localSearch}
+              onChange={(event) => setLocalSearch(event.target.value)}
+              placeholder="Search by subject code (e.g. BCS501), subject name, or year..."
+              className="pl-9"
+            />
+          </div>
+          {hasActiveFilters && (
+            <Button variant="secondary" size="sm" onClick={resetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Show all
+            </Button>
+          )}
+        </div>
       </Card>
 
       {error ? (
@@ -296,7 +357,24 @@ export const IaPapersView: React.FC = () => {
       ) : filtered.length ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filtered.map((paper) => (
-            <PaperCard key={paper.id} paper={paper} />
+            <PaperCard
+              key={paper.id}
+              paper={paper}
+              onPreview={setPreviewTarget}
+              downloading={downloadingId === paper.id}
+              onDownload={async (p) => {
+                if (!p.fileUrl) return;
+                setDownloadingId(p.id);
+                try {
+                  await downloadFileWithName(
+                    p.fileUrl,
+                    `${p.subjectCode}_${p.category}_${p.academicYear}`
+                  );
+                } finally {
+                  setDownloadingId(null);
+                }
+              }}
+            />
           ))}
         </div>
       ) : (
@@ -304,8 +382,16 @@ export const IaPapersView: React.FC = () => {
           icon={<FileText className="h-5 w-5" />}
           title="No papers found"
           description="Try adjusting the available filters."
+          action={
+            hasActiveFilters ? (
+              <Button size="sm" onClick={resetFilters}>
+                Show all semesters & papers
+              </Button>
+            ) : undefined
+          }
         />
       )}
+      <FilePreviewModal file={previewTarget} onClose={() => setPreviewTarget(null)} />
       <Toast
         message={toast?.message || null}
         tone={toast?.tone}
@@ -317,7 +403,12 @@ export const IaPapersView: React.FC = () => {
 
 type PaperDisplayItem = PaperItem & { rejectionReason?: string | null };
 
-const PaperCard: React.FC<{ paper: PaperDisplayItem }> = ({ paper }) => (
+const PaperCard: React.FC<{
+  paper: PaperDisplayItem;
+  onPreview: (target: PreviewFileTarget) => void;
+  onDownload: (paper: PaperDisplayItem) => void;
+  downloading?: boolean;
+}> = ({ paper, onPreview, onDownload, downloading }) => (
   <Card className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -342,14 +433,31 @@ const PaperCard: React.FC<{ paper: PaperDisplayItem }> = ({ paper }) => (
       <p className="text-xs text-rose-700">Reason: {paper.rejectionReason}</p>
     )}
     {paper.fileUrl && (
-      <a
-        href={paper.fileUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C51B0] hover:underline"
-      >
-        Open or Download <ExternalLink className="h-3 w-3" />
-      </a>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={() =>
+            onPreview({
+              title: `${paper.subjectName} (${paper.category.replaceAll('_', ' ')})`,
+              subtitle: `${paper.subjectCode} · Semester ${paper.semester} · ${paper.academicYear}`,
+              url: paper.fileUrl!,
+              filename: `${paper.subjectCode}_${paper.category}_${paper.academicYear}`,
+            })
+          }
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Preview PDF
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={downloading}
+          onClick={() => onDownload(paper)}
+        >
+          <Download className="h-3.5 w-3.5" />
+          Download
+        </Button>
+      </div>
     )}
   </Card>
 );

@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { AlertCircle, BookOpen, ExternalLink, RefreshCw } from 'lucide-react';
+import { AlertCircle, BookOpen, Download, Eye, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { resourcesApi, subjectsApi, ApiError } from '../services/api';
 import type { ResourceItem, ResourceType, SubjectItem } from '../types/api';
 import type { DashboardContextType } from './DashboardLayout';
+import {
+  FilePreviewModal,
+  downloadFileWithName,
+  type PreviewFileTarget,
+} from '../components/FilePreviewModal';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { StatusPill } from '../components/ui/StatusPill';
@@ -31,6 +37,10 @@ export const ResourcesView: React.FC = () => {
   );
   const [subjectCode, setSubjectCode] = useState('All');
   const [type, setType] = useState<ResourceType | 'All'>('All');
+  const [moduleFilter, setModuleFilter] = useState('All');
+  const [localSearch, setLocalSearch] = useState('');
+  const [previewTarget, setPreviewTarget] = useState<PreviewFileTarget | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -66,14 +76,38 @@ export const ResourcesView: React.FC = () => {
   const filtered = useMemo(
     () =>
       resources.filter((resource) => {
-        const query = searchQuery.trim().toLowerCase();
+        const query = (localSearch || searchQuery).trim().toLowerCase();
+        const matchesModule =
+          moduleFilter === 'All' || String(resource.moduleNumber ?? '') === moduleFilter;
+        const matchesQuery =
+          !query ||
+          resource.title.toLowerCase().includes(query) ||
+          resource.subjectCode.toLowerCase().includes(query) ||
+          resource.subjectName.toLowerCase().includes(query) ||
+          (resource.previewSnippet || '').toLowerCase().includes(query);
         return (
           (subjectCode === 'All' || resource.subjectCode === subjectCode) &&
-          (!query || resource.title.toLowerCase().includes(query))
+          matchesModule &&
+          matchesQuery
         );
       }),
-    [resources, searchQuery, subjectCode]
+    [resources, searchQuery, localSearch, subjectCode, moduleFilter]
   );
+
+  const hasActiveFilters =
+    semester !== 'All' ||
+    subjectCode !== 'All' ||
+    type !== 'All' ||
+    moduleFilter !== 'All' ||
+    Boolean(localSearch.trim());
+
+  const resetFilters = () => {
+    setSemester('All');
+    setSubjectCode('All');
+    setType('All');
+    setModuleFilter('All');
+    setLocalSearch('');
+  };
 
   const subjectOptions = [
     { value: 'All', label: 'All subjects' },
@@ -107,34 +141,63 @@ export const ResourcesView: React.FC = () => {
         </Button>
       </div>
 
-      <Card className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Select
-          aria-label="Filter by semester"
-          value={semester}
-          onChange={(event) => {
-            setSemester(event.target.value);
-            setSubjectCode('All');
-          }}
-          options={[
-            { value: 'All', label: 'All semesters' },
-            ...Array.from({ length: 8 }, (_, index) => ({
-              value: String(index + 1),
-              label: `Semester ${index + 1}`,
-            })),
-          ]}
-        />
-        <Select
-          aria-label="Filter by subject"
-          value={subjectCode}
-          onChange={(event) => setSubjectCode(event.target.value)}
-          options={subjectOptions}
-        />
-        <Select
-          aria-label="Filter by resource type"
-          value={type}
-          onChange={(event) => setType(event.target.value as ResourceType | 'All')}
-          options={RESOURCE_TYPES}
-        />
+      <Card className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Select
+            aria-label="Filter by semester"
+            value={semester}
+            onChange={(event) => {
+              setSemester(event.target.value);
+              setSubjectCode('All');
+            }}
+            options={[
+              { value: 'All', label: 'All semesters' },
+              ...Array.from({ length: 8 }, (_, index) => ({
+                value: String(index + 1),
+                label: `Semester ${index + 1}`,
+              })),
+            ]}
+          />
+          <Select
+            aria-label="Filter by subject"
+            value={subjectCode}
+            onChange={(event) => setSubjectCode(event.target.value)}
+            options={subjectOptions}
+          />
+          <Select
+            aria-label="Filter by resource type"
+            value={type}
+            onChange={(event) => setType(event.target.value as ResourceType | 'All')}
+            options={RESOURCE_TYPES}
+          />
+          <Select
+            aria-label="Filter by module"
+            value={moduleFilter}
+            onChange={(event) => setModuleFilter(event.target.value)}
+            options={[
+              { value: 'All', label: 'All modules' },
+              ...[1, 2, 3, 4, 5].map((m) => ({ value: String(m), label: `Module ${m}` })),
+            ]}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <Input
+              aria-label="Search resources"
+              value={localSearch}
+              onChange={(event) => setLocalSearch(event.target.value)}
+              placeholder="Search by title, subject code (e.g. BCS503), or topic..."
+              className="pl-9"
+            />
+          </div>
+          {hasActiveFilters && (
+            <Button variant="secondary" size="sm" onClick={resetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Show all
+            </Button>
+          )}
+        </div>
       </Card>
 
       {error ? (
@@ -173,16 +236,41 @@ export const ResourcesView: React.FC = () => {
                   </p>
                 </div>
                 {fileUrl ? (
-                  <a
-                    href={fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#C8B4E8] px-4 py-2 text-xs font-bold text-[#252532] hover:bg-[#b89fe0]"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    Open or Download
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        setPreviewTarget({
+                          title: resource.title,
+                          subtitle: `${resource.subjectCode} · ${resource.subjectName} · Semester ${resource.semester}`,
+                          url: fileUrl,
+                          filename: `${resource.subjectCode}_${resource.title}`,
+                        })
+                      }
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Preview PDF
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={downloadingId === resource.id}
+                      onClick={async () => {
+                        setDownloadingId(resource.id);
+                        try {
+                          await downloadFileWithName(
+                            fileUrl,
+                            `${resource.subjectCode}_${resource.title}`
+                          );
+                        } finally {
+                          setDownloadingId(null);
+                        }
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </Button>
+                  </div>
                 ) : (
                   <p className="text-xs text-neutral-500">The file is not available.</p>
                 )}
@@ -195,8 +283,16 @@ export const ResourcesView: React.FC = () => {
           icon={<BookOpen className="h-5 w-5" />}
           title="No resources found"
           description="Try changing the semester, subject, type, or search text."
+          action={
+            hasActiveFilters ? (
+              <Button size="sm" onClick={resetFilters}>
+                Show all semesters & resources
+              </Button>
+            ) : undefined
+          }
         />
       )}
+      <FilePreviewModal file={previewTarget} onClose={() => setPreviewTarget(null)} />
     </div>
   );
 };
