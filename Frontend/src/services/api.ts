@@ -1,6 +1,8 @@
 import type {
   AdminLoginRequest,
   AdminLoginResponse,
+  AiChatRequest,
+  AiChatResponse,
   AnnouncementCreateRequest,
   AnnouncementCreateResponse,
   AnnouncementsResponse,
@@ -291,6 +293,15 @@ export const announcementsApi = {
   createAnnouncement: (payload: AnnouncementCreateRequest): Promise<AnnouncementCreateResponse> =>
     request<AnnouncementCreateResponse>(
       '/announcements',
+      { method: 'POST', body: JSON.stringify(payload) },
+      'user'
+    ),
+};
+
+export const aiApi = {
+  chat: (payload: AiChatRequest): Promise<AiChatResponse> =>
+    request<AiChatResponse>(
+      '/ai/chat',
       { method: 'POST', body: JSON.stringify(payload) },
       'user'
     ),

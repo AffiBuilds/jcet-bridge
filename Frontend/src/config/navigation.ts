@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Settings,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
   Upload,
 } from 'lucide-react';
@@ -26,6 +27,12 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     to: '/dashboard',
     end: true,
     icon: LayoutDashboard,
+    roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
+  },
+  {
+    label: 'Ask AI',
+    to: '/dashboard/ai',
+    icon: Sparkles,
     roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
   },
   {

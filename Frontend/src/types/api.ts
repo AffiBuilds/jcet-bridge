@@ -444,3 +444,21 @@ export interface AnnouncementItem {
 export interface AnnouncementsResponse {
   announcements: AnnouncementItem[];
 }
+
+export interface AiChatRequest {
+  question: string;
+  subjectCode?: string;
+  semester?: number;
+}
+
+export interface AiChatSource {
+  title: string;
+  subjectCode: string;
+  pageNumber: number;
+  fileUrl: string;
+}
+
+export interface AiChatResponse {
+  answer: string;
+  sources: AiChatSource[];
+}

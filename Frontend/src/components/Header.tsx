@@ -67,6 +67,29 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard/ai')}
+            aria-label="Ask AI"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E29AD0] via-[#9E84E8] to-[#7BA5F2] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4 shrink-0"
+              aria-hidden="true"
+            >
+              <ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(30 12 12)" />
+              <ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(-30 12 12)" />
+              <ellipse cx="12" cy="12" rx="9" ry="4.2" transform="rotate(90 12 12)" />
+            </svg>
+            <span>Ask AI</span>
+          </button>
+
           <ThemeToggle />
 
           <div className="relative">

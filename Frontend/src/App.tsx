@@ -53,6 +53,9 @@ const AnnouncementsView = lazy(() =>
 const SettingsView = lazy(() =>
   import('./pages/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
+const AiAssistantView = lazy(() =>
+  import('./pages/AiAssistantView').then((m) => ({ default: m.AiAssistantView }))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-[#F8F7FB] dark:bg-neutral-950">
@@ -143,6 +146,7 @@ export default function App() {
                 />
                 <Route path="announcements" element={<AnnouncementsView />} />
                 <Route path="settings" element={<SettingsView />} />
+                <Route path="ai" element={<AiAssistantView />} />
               </Route>
 
               {/* Catch-all route */}
