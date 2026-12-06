@@ -1,16 +1,18 @@
 import React, { useEffect } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 
 interface ToastProps {
   message: string | null;
   onClose: () => void;
   durationMs?: number;
+  tone?: 'success' | 'error';
 }
 
 export const Toast: React.FC<ToastProps> = ({
   message,
   onClose,
   durationMs = 3000,
+  tone = 'success',
 }) => {
   useEffect(() => {
     if (!message) return;
@@ -24,9 +26,15 @@ export const Toast: React.FC<ToastProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#252532] text-white text-xs font-semibold shadow-lg border border-[#35304C]"
+      className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#252532] text-white text-xs font-semibold shadow-lg border border-[#35304C] ${
+        tone === 'error' ? 'border-rose-500' : ''
+      }`}
     >
-      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+      {tone === 'error' ? (
+        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+      ) : (
+        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+      )}
       <span>{message}</span>
       <button
         type="button"

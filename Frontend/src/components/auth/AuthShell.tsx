@@ -80,7 +80,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({
             </div>
           </div>
 
-          <div className="hidden lg:flex lg:col-span-6 bg-gradient-to-br from-[#7C51B0] via-[#8E64C2] to-[#B798E0] p-10 flex-col justify-between relative overflow-hidden text-white rounded-[24px] m-2.5">
+          <div className="hidden lg:flex lg:col-span-6 bg-[#9D6EE4] p-10 flex-col justify-between relative overflow-hidden text-white rounded-[24px] m-2.5">
             <div className="relative z-10 space-y-2">
               <h2 className="text-4xl font-extrabold tracking-[-0.02em] leading-[1.12] text-white">
                 Welcome to
@@ -103,13 +103,13 @@ export const AuthShell: React.FC<AuthShellProps> = ({
               </div>
             </div>
 
-            <div className="relative z-10 mt-6 flex justify-end items-end">
+            <div className="relative z-10 mt-6 flex justify-center items-center">
               <img
                 src="/login-illustration.png"
                 alt="Student portal illustration"
                 loading="lazy"
                 decoding="async"
-                className="w-full max-w-[380px] object-contain drop-shadow-md"
+                className="w-auto max-w-full max-h-[300px] object-contain drop-shadow-md"
               />
             </div>
 

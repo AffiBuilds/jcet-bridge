@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { AlertCircle, Bell, ExternalLink, RefreshCw } from 'lucide-react';
+import { AlertCircle, Bell, ExternalLink, Megaphone, RefreshCw } from 'lucide-react';
 import { announcementsApi, ApiError } from '../services/api';
 import type { AnnouncementItem } from '../types/api';
 import type { DashboardContextType } from './DashboardLayout';
+import { useAuth } from '../context/AuthContext';
 import { Modal } from '../components/Modal';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { StatusPill } from '../components/ui/StatusPill';
@@ -16,6 +18,8 @@ import { Toast } from '../components/ui/Toast';
 
 export const AnnouncementsView: React.FC = () => {
   const { searchQuery } = useOutletContext<DashboardContextType>();
+  const { user } = useAuth();
+  const isLecturer = user?.role === 'LECTURER';
 
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -23,6 +27,12 @@ export const AnnouncementsView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [selected, setSelected] = useState<AnnouncementItem | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastTone, setToastTone] = useState<'success' | 'error'>('success');
+  const [publishing, setPublishing] = useState(false);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('Academics');
+  const [content, setContent] = useState('');
+  const [isUrgent, setIsUrgent] = useState(false);
 
   const loadAnnouncements = useCallback(async (showToast = false) => {
     setLoading(true);
@@ -43,6 +53,42 @@ export const AnnouncementsView: React.FC = () => {
   useEffect(() => {
     void loadAnnouncements();
   }, [loadAnnouncements]);
+
+  const publishAnnouncement = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPublishing(true);
+    try {
+      const response = await announcementsApi.createAnnouncement({
+        title: title.trim(),
+        category: category.trim(),
+        content: content.trim(),
+        isUrgent,
+      });
+      setTitle('');
+      setContent('');
+      setIsUrgent(false);
+      setToastTone('success');
+      setToastMsg(response.message);
+      try {
+        const refreshed = await announcementsApi.getAnnouncements();
+        setAnnouncements(refreshed.announcements);
+      } catch (refreshError) {
+        setToastTone('error');
+        setToastMsg(
+          `Announcement published, but the list could not be refreshed: ${
+            refreshError instanceof ApiError
+              ? refreshError.message
+              : 'Please refresh the page.'
+          }`
+        );
+      }
+    } catch (err) {
+      setToastTone('error');
+      setToastMsg(err instanceof ApiError ? err.message : 'Unable to publish announcement.');
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(announcements.map((a) => a.category)));
@@ -123,6 +169,56 @@ export const AnnouncementsView: React.FC = () => {
         </div>
       </div>
 
+      {isLecturer && (
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#252532]">
+            <Megaphone className="h-4 w-4 text-[#7C51B0]" />
+            Compose announcement
+          </h2>
+          <form onSubmit={publishAnnouncement} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                required
+                minLength={2}
+              />
+              <Input
+                label="Category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                required
+              />
+            </div>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-neutral-700">Content</span>
+              <textarea
+                value={content}
+                onChange={(event) => setContent(event.target.value)}
+                required
+                rows={4}
+                className="w-full rounded-xl border border-[#E8DDF5] bg-white px-3 py-2 text-sm text-[#252532] focus:border-[#7C51B0] focus:outline-none"
+              />
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-neutral-700">
+              <input
+                type="checkbox"
+                checked={isUrgent}
+                onChange={(event) => setIsUrgent(event.target.checked)}
+                className="h-4 w-4 accent-[#7C51B0]"
+              />
+              Mark as urgent
+            </label>
+            <div>
+              <Button type="submit" loading={publishing}>
+                Publish announcement
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
       {filtered.length > 0 ? (
         <div className="space-y-4">
           {filtered.map((item) => (
@@ -188,7 +284,11 @@ export const AnnouncementsView: React.FC = () => {
         )}
       </Modal>
 
-      <Toast message={toastMsg} onClose={() => setToastMsg(null)} />
+      <Toast
+        message={toastMsg}
+        tone={toastTone}
+        onClose={() => setToastMsg(null)}
+      />
     </div>
   );
 };

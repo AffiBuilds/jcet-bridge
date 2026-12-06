@@ -1,5 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
-import { Bell, LayoutDashboard, Settings, TrendingUp } from 'lucide-react';
+import {
+  Bell,
+  BookOpen,
+  ClipboardList,
+  FileCheck2,
+  LayoutDashboard,
+  Settings,
+  ShieldCheck,
+  TrendingUp,
+  Upload,
+} from 'lucide-react';
 import type { Role } from '../types/api';
 
 export interface DashboardNavItem {
@@ -23,6 +33,36 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     to: '/dashboard/track-record',
     icon: TrendingUp,
     roles: ['STUDENT'],
+  },
+  {
+    label: 'Resources',
+    to: '/dashboard/resources',
+    icon: BookOpen,
+    roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
+  },
+  {
+    label: 'Question Papers',
+    to: '/dashboard/papers',
+    icon: FileCheck2,
+    roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
+  },
+  {
+    label: 'Assignments',
+    to: '/dashboard/assignments',
+    icon: ClipboardList,
+    roles: ['STUDENT', 'LECTURER'],
+  },
+  {
+    label: 'Upload Resource',
+    to: '/dashboard/resources/upload',
+    icon: Upload,
+    roles: ['LECTURER'],
+  },
+  {
+    label: 'Moderation Queue',
+    to: '/dashboard/moderation',
+    icon: ShieldCheck,
+    roles: ['LECTURER'],
   },
   {
     label: 'Announcements',

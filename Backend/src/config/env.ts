@@ -52,6 +52,36 @@ if (!staffSignupCode || staffSignupCode.length < 12) {
   );
 }
 
+const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+const geminiChatModel = process.env.GEMINI_CHAT_MODEL?.trim();
+const geminiEmbeddingModel = process.env.GEMINI_EMBEDDING_MODEL?.trim();
+const parsedGeminiDailyRequestLimit = process.env.GEMINI_DAILY_REQUEST_LIMIT
+  ? Number(process.env.GEMINI_DAILY_REQUEST_LIMIT)
+  : 100;
+const parsedRagSimilarityThreshold = process.env.GEMINI_RAG_SIMILARITY_THRESHOLD
+  ? Number(process.env.GEMINI_RAG_SIMILARITY_THRESHOLD)
+  : 0.35;
+
+if (!geminiApiKey) {
+  throw new Error('FATAL: GEMINI_API_KEY environment variable is required.');
+}
+if (!geminiChatModel) {
+  throw new Error('FATAL: GEMINI_CHAT_MODEL environment variable is required.');
+}
+if (!geminiEmbeddingModel) {
+  throw new Error('FATAL: GEMINI_EMBEDDING_MODEL environment variable is required.');
+}
+if (!Number.isInteger(parsedGeminiDailyRequestLimit) || parsedGeminiDailyRequestLimit <= 0) {
+  throw new Error('FATAL: GEMINI_DAILY_REQUEST_LIMIT must be a positive integer.');
+}
+if (
+  !Number.isFinite(parsedRagSimilarityThreshold) ||
+  parsedRagSimilarityThreshold < 0 ||
+  parsedRagSimilarityThreshold > 1
+) {
+  throw new Error('FATAL: GEMINI_RAG_SIMILARITY_THRESHOLD must be between 0 and 1.');
+}
+
 export const ENV = {
   PORT: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -67,8 +97,11 @@ export const ENV = {
   CLOUDINARY_API_SECRET: cloudinaryApiSecret,
   MAX_UPLOAD_MB: parsedMaxUploadMb,
   STAFF_SIGNUP_CODE: staffSignupCode,
-  OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
-  OLLAMA_MODEL: process.env.OLLAMA_MODEL || 'llama3.2:latest',
+  GEMINI_API_KEY: geminiApiKey,
+  GEMINI_CHAT_MODEL: geminiChatModel,
+  GEMINI_EMBEDDING_MODEL: geminiEmbeddingModel,
+  GEMINI_DAILY_REQUEST_LIMIT: parsedGeminiDailyRequestLimit,
+  GEMINI_RAG_SIMILARITY_THRESHOLD: parsedRagSimilarityThreshold,
   // PLACEHOLDER: real faculty/librarian ID formats to be confirmed with administration
   LECTURER_ID_REGEX: process.env.LECTURER_ID_REGEX || '^JCET-FAC-\\d{3}$',
   LIBRARIAN_ID_REGEX: process.env.LIBRARIAN_ID_REGEX || '^JCET-LIB-\\d{3}$',

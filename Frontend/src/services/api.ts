@@ -1,18 +1,33 @@
 import type {
   AdminLoginRequest,
   AdminLoginResponse,
+  AnnouncementCreateRequest,
+  AnnouncementCreateResponse,
   AnnouncementsResponse,
+  AssignmentCreateRequest,
+  AssignmentCreateResponse,
+  AssignmentSubmissionResponse,
+  AssignmentsResponse,
   ApproveUserResponse,
   AttendanceResponse,
   IaScoresResponse,
   LoginRequest,
   LoginResponse,
   MeResponse,
+  ModerationActionResponse,
+  ModerationPendingResponse,
+  PaperCreateRequest,
+  PaperCreateResponse,
+  PapersResponse,
   PendingUsersResponse,
   RegisterRequest,
   RegisterResponse,
+  ResourceCreateRequest,
+  ResourceCreateResponse,
+  ResourcesResponse,
   RejectUserRequest,
   RejectUserResponse,
+  SubjectsResponse,
 } from '../types/api';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
@@ -101,6 +116,53 @@ async function request<T>(
   return (await response.json()) as T;
 }
 
+async function requestForm<T>(endpoint: string, formData: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  if (!response.ok) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const data = (await response.json()) as { message?: string; error?: string };
+      if (data.message) message = data.message;
+      else if (data.error) message = data.error;
+    } catch {
+      // Keep the status message when the server response is not JSON.
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  return (await response.json()) as T;
+}
+
+function makeUploadForm(
+  payload: Record<string, string | number | boolean | undefined>,
+  file?: File
+): FormData {
+  const formData = new FormData();
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') formData.append(key, String(value));
+  });
+  if (file) formData.append('file', file);
+  return formData;
+}
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  });
+  const serialized = query.toString();
+  return serialized ? `?${serialized}` : '';
+}
+
 export const authApi = {
   login: (payload: LoginRequest): Promise<LoginResponse> =>
     request<LoginResponse>(
@@ -162,7 +224,74 @@ export const academicsApi = {
     request<IaScoresResponse>('/academics/ia-scores', { method: 'GET' }, 'user'),
 };
 
+export const subjectsApi = {
+  getSubjects: (semester?: number): Promise<SubjectsResponse> =>
+    request<SubjectsResponse>(`/subjects${queryString({ semester })}`, { method: 'GET' }, 'user'),
+};
+
+export const resourcesApi = {
+  getResources: (params: { semester?: number; type?: string; search?: string } = {}): Promise<ResourcesResponse> =>
+    request<ResourcesResponse>(`/resources${queryString(params)}`, { method: 'GET' }, 'user'),
+  createResource: (payload: ResourceCreateRequest, file: File): Promise<ResourceCreateResponse> =>
+    requestForm<ResourceCreateResponse>(
+      '/resources',
+      makeUploadForm({ ...payload }, file)
+    ),
+};
+
+export const papersApi = {
+  getPapers: (params: { category?: string; semester?: number; search?: string } = {}): Promise<PapersResponse> =>
+    request<PapersResponse>(`/papers${queryString(params)}`, { method: 'GET' }, 'user'),
+  createPaper: (payload: PaperCreateRequest, file: File): Promise<PaperCreateResponse> =>
+    requestForm<PaperCreateResponse>('/papers', makeUploadForm({ ...payload }, file)),
+};
+
+export const assignmentsApi = {
+  getAssignments: (): Promise<AssignmentsResponse> =>
+    request<AssignmentsResponse>('/assignments', { method: 'GET' }, 'user'),
+  createAssignment: (
+    payload: AssignmentCreateRequest,
+    attachment?: File
+  ): Promise<AssignmentCreateResponse> =>
+    requestForm<AssignmentCreateResponse>(
+      '/assignments',
+      makeUploadForm({ ...payload }, attachment)
+    ),
+  submitAssignment: (id: string, file: File): Promise<AssignmentSubmissionResponse> =>
+    requestForm<AssignmentSubmissionResponse>(
+      `/assignments/${encodeURIComponent(id)}/submissions`,
+      makeUploadForm({}, file)
+    ),
+};
+
+export const moderationApi = {
+  getPending: (): Promise<ModerationPendingResponse> =>
+    request<ModerationPendingResponse>('/moderation/pending', { method: 'GET' }, 'user'),
+  approve: (kind: 'resource' | 'paper', id: string): Promise<ModerationActionResponse> =>
+    request<ModerationActionResponse>(
+      `/moderation/${kind}/${encodeURIComponent(id)}/approve`,
+      { method: 'POST' },
+      'user'
+    ),
+  reject: (
+    kind: 'resource' | 'paper',
+    id: string,
+    reason: string
+  ): Promise<ModerationActionResponse> =>
+    request<ModerationActionResponse>(
+      `/moderation/${kind}/${encodeURIComponent(id)}/reject`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+      'user'
+    ),
+};
+
 export const announcementsApi = {
   getAnnouncements: (): Promise<AnnouncementsResponse> =>
     request<AnnouncementsResponse>('/announcements', { method: 'GET' }, 'user'),
+  createAnnouncement: (payload: AnnouncementCreateRequest): Promise<AnnouncementCreateResponse> =>
+    request<AnnouncementCreateResponse>(
+      '/announcements',
+      { method: 'POST', body: JSON.stringify(payload) },
+      'user'
+    ),
 };

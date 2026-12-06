@@ -1,206 +1,202 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import {
-  BookOpen,
-  Download,
-  Eye,
-  Filter,
-  Search,
-  FileText,
-  Star,
-  CheckCircle2,
-  FolderOpen,
-} from 'lucide-react';
-import { ACADEMIC_RESOURCES } from '../data/mockData';
-import { AcademicResource } from '../types';
-import { Modal } from '../components/Modal';
-import { lazyDownloadResource } from '../utils/lazyDownload';
+import { AlertCircle, BookOpen, ExternalLink, RefreshCw } from 'lucide-react';
+import { resourcesApi, subjectsApi, ApiError } from '../services/api';
+import type { ResourceItem, ResourceType, SubjectItem } from '../types/api';
+import type { DashboardContextType } from './DashboardLayout';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Select } from '../components/ui/Select';
+import { Skeleton } from '../components/ui/Skeleton';
+import { StatusPill } from '../components/ui/StatusPill';
+import { useAuth } from '../context/AuthContext';
+
+const RESOURCE_TYPES: { value: ResourceType | 'All'; label: string }[] = [
+  { value: 'All', label: 'All types' },
+  { value: 'LECTURE_NOTES', label: 'Lecture notes' },
+  { value: 'QUESTION_BANK', label: 'Question bank' },
+  { value: 'LAB_MANUAL', label: 'Lab manual' },
+  { value: 'SYLLABUS', label: 'Syllabus' },
+  { value: 'MODEL_SOLUTION', label: 'Model solution' },
+];
 
 export const ResourcesView: React.FC = () => {
-  const { searchQuery } = useOutletContext<{ searchQuery: string }>();
-  const [selectedType, setSelectedType] = useState<string>('All');
-  const [selectedDept, setSelectedDept] = useState<string>('CSE');
-  const [selectedResource, setSelectedResource] = useState<AcademicResource | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const { searchQuery } = useOutletContext<DashboardContextType>();
+  const { user } = useAuth();
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [semester, setSemester] = useState(
+    String(user && 'semester' in user && user.semester ? user.semester : 'All')
+  );
+  const [subjectCode, setSubjectCode] = useState('All');
+  const [type, setType] = useState<ResourceType | 'All'>('All');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const resourceTypes = ['All', 'Lecture Notes', 'Question Bank', 'Lab Manual', 'Syllabus', 'Model Solution'];
+  const loadResources = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await resourcesApi.getResources({
+        semester: semester === 'All' ? undefined : Number(semester),
+        type,
+      });
+      setResources(result.resources);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load resources.');
+    } finally {
+      setLoading(false);
+    }
+  }, [semester, type]);
 
-  const filtered = ACADEMIC_RESOURCES.filter((res) => {
-    const matchesSearch =
-      res.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      res.subjectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      res.subjectCode.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = selectedType === 'All' || res.type === selectedType;
-    return matchesSearch && matchesType;
-  });
+  useEffect(() => {
+    void subjectsApi
+      .getSubjects()
+      .then(({ subjects: loadedSubjects }) => setSubjects(loadedSubjects))
+      .catch((err: unknown) =>
+        setError(err instanceof ApiError ? err.message : 'Unable to load subjects.')
+      );
+  }, []);
 
-  const handleDownload = async (res: AcademicResource) => {
-    // Lazy on-demand download to prevent client memory bloat
-    await lazyDownloadResource(res);
-    setToastMsg(`Downloaded "${res.title}" (${res.fileSize})`);
-    setTimeout(() => setToastMsg(null), 3000);
-  };
+  useEffect(() => {
+    void loadResources();
+  }, [loadResources]);
+
+  const filtered = useMemo(
+    () =>
+      resources.filter((resource) => {
+        const query = searchQuery.trim().toLowerCase();
+        return (
+          (subjectCode === 'All' || resource.subjectCode === subjectCode) &&
+          (!query || resource.title.toLowerCase().includes(query))
+        );
+      }),
+    [resources, searchQuery, subjectCode]
+  );
+
+  const subjectOptions = [
+    { value: 'All', label: 'All subjects' },
+    ...subjects
+      .filter((subject) => semester === 'All' || subject.semester === Number(semester))
+      .map((subject) => ({ value: subject.code, label: `${subject.code} · ${subject.name}` })),
+  ];
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      
-      {/* Toast */}
-      {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#252532] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-xs sm:text-sm">
-          <Download className="w-4 h-4 text-[#C8B4E8]" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
-      {/* Header Banner */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span className="text-xs font-bold uppercase tracking-wider text-[#553b7d]">
-              Verified VTU Repository
-            </span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] mt-1">
-            Academic Resources & Question Banks
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Peer-reviewed lecture notes, VTU model question papers, and laboratory experiment guides.
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">Academic Resources</h1>
+          <p className="mt-1 text-xs sm:text-sm text-neutral-500">
+            Browse and open verified study materials.
           </p>
         </div>
+        <Button variant="secondary" size="sm" onClick={() => void loadResources()}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </Button>
+      </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-neutral-500">Dept:</span>
-          <select
-            value={selectedDept}
-            onChange={(e) => setSelectedDept(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs font-bold text-[#252532]"
-          >
-            <option value="CSE">CSE (Computer Science)</option>
-            <option value="ISE">ISE (Info Science)</option>
-            <option value="ECE">ECE (Electronics)</option>
-            <option value="AI&DS">AI & Data Science</option>
-          </select>
+      <Card className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Select
+          aria-label="Filter by semester"
+          value={semester}
+          onChange={(event) => {
+            setSemester(event.target.value);
+            setSubjectCode('All');
+          }}
+          options={[
+            { value: 'All', label: 'All semesters' },
+            ...Array.from({ length: 8 }, (_, index) => ({
+              value: String(index + 1),
+              label: `Semester ${index + 1}`,
+            })),
+          ]}
+        />
+        <Select
+          aria-label="Filter by subject"
+          value={subjectCode}
+          onChange={(event) => setSubjectCode(event.target.value)}
+          options={subjectOptions}
+        />
+        <Select
+          aria-label="Filter by resource type"
+          value={type}
+          onChange={(event) => setType(event.target.value as ResourceType | 'All')}
+          options={RESOURCE_TYPES}
+        />
+      </Card>
+
+      {error ? (
+        <EmptyState
+          icon={<AlertCircle className="h-5 w-5" />}
+          title="Could not load resources"
+          description={error}
+          action={<Button size="sm" onClick={() => void loadResources()}>Try again</Button>}
+        />
+      ) : filtered.length ? (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {filtered.map((resource) => {
+            const fileUrl = resource.downloadUrl;
+            const typeLabel = RESOURCE_TYPES.find((item) => item.value === resource.type)?.label || resource.type;
+            return (
+              <Card key={resource.id} className="flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill tone="info" label={typeLabel} />
+                    {resource.status === 'PENDING' && (
+                      <StatusPill tone="warning" label="Pending" />
+                    )}
+                    <span className="text-[11px] text-neutral-500">
+                      {resource.format} · {resource.fileSize}
+                    </span>
+                  </div>
+                  <h2 className="font-bold text-[#252532]">{resource.title}</h2>
+                  <p className="text-xs text-neutral-600">
+                    {resource.subjectName} ({resource.subjectCode}) · Semester {resource.semester}
+                  </p>
+                  {resource.previewSnippet && (
+                    <p className="text-xs leading-relaxed text-neutral-500">{resource.previewSnippet}</p>
+                  )}
+                  <p className="text-[11px] text-neutral-500">
+                    Uploaded by {resource.uploadedBy} · {resource.uploadDate}
+                  </p>
+                </div>
+                {fileUrl ? (
+                  <a
+                    href={fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#C8B4E8] px-4 py-2 text-xs font-bold text-[#252532] hover:bg-[#b89fe0]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Open or Download
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <p className="text-xs text-neutral-500">The file is not available.</p>
+                )}
+              </Card>
+            );
+          })}
         </div>
-      </div>
-
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {resourceTypes.map((type) => (
-          <button
-            key={type}
-            onClick={() => setSelectedType(type)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-              selectedType === type
-                ? 'bg-[#C8B4E8] text-[#252532] shadow-xs'
-                : 'bg-white border border-[#E8DDF5] text-neutral-600 hover:bg-[#F8F7FB]'
-            }`}
-          >
-            {type}
-          </button>
-        ))}
-      </div>
-
-      {/* Resources Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filtered.map((res) => (
-          <div
-            key={res.id}
-            className="p-5 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs hover:border-[#C8B4E8] transition-all flex flex-col justify-between group"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8DDF5] text-[#553b7d]">
-                  {res.type}
-                </span>
-                <span className="text-[10px] font-mono text-neutral-400">
-                  {res.format} • {res.fileSize}
-                </span>
-              </div>
-
-              <h3 className="text-sm font-bold text-[#252532] group-hover:text-[#7c51b0] transition-colors line-clamp-1 mb-1">
-                {res.title}
-              </h3>
-
-              <div className="text-xs text-neutral-500 mb-2 font-medium">
-                {res.subjectName} ({res.subjectCode}) • Sem {res.semester}
-              </div>
-
-              <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
-                {res.previewSnippet}
-              </p>
-            </div>
-
-            <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center justify-between">
-              <div className="text-[11px] text-neutral-400">
-                Uploaded by {res.uploadedBy}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setSelectedResource(res)}
-                  className="p-1.5 rounded-xl bg-[#F8F7FB] hover:bg-[#E8DDF5] text-neutral-600 hover:text-[#252532] transition-colors"
-                  title="Preview"
-                >
-                  <Eye className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => handleDownload(res)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C8B4E8] hover:bg-[#b89fe0] text-[#252532] text-xs font-bold transition-all shadow-2xs"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Get PDF</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {filtered.length === 0 && (
-        <div className="p-12 text-center bg-white rounded-3xl border border-[#E8DDF5]">
-          <FolderOpen className="w-12 h-12 text-neutral-300 mx-auto mb-2" />
-          <h4 className="font-bold text-sm text-[#252532]">No matching resources found</h4>
-          <p className="text-xs text-neutral-500 mt-1">Try resetting the filter pills or clear the search query.</p>
-        </div>
+      ) : (
+        <EmptyState
+          icon={<BookOpen className="h-5 w-5" />}
+          title="No resources found"
+          description="Try changing the semester, subject, type, or search text."
+        />
       )}
-
-      {/* Preview Modal */}
-      <Modal
-        isOpen={!!selectedResource}
-        onClose={() => setSelectedResource(null)}
-        title={selectedResource?.title || 'Resource'}
-        subtitle={`${selectedResource?.subjectName} (${selectedResource?.subjectCode})`}
-      >
-        {selectedResource && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] space-y-1.5 text-xs text-neutral-700">
-              <p><strong>Faculty Incharge:</strong> {selectedResource.uploadedBy}</p>
-              <p><strong>Upload Date:</strong> {selectedResource.uploadDate}</p>
-              <p><strong>Curriculum:</strong> VTU 2022 Scheme</p>
-              <p className="pt-2 border-t border-[#E8DDF5]"><strong>Summary:</strong> {selectedResource.previewSnippet}</p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setSelectedResource(null)}
-                className="px-4 py-2 rounded-xl border border-neutral-200 text-xs font-semibold"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  handleDownload(selectedResource);
-                  setSelectedResource(null);
-                }}
-                className="px-4 py-2 rounded-xl bg-[#C8B4E8] text-xs font-bold text-[#252532]"
-              >
-                Download ({selectedResource.fileSize})
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
     </div>
   );
 };

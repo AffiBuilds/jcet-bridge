@@ -75,16 +75,24 @@ export const approveModerationItem = async (
         res.status(404).json({ error: 'Not Found', message: 'Resource not found.' });
         return;
       }
-      const item = await prisma.resource.update({
-        where: { id },
-        data: {
-          status: ModerationStatus.APPROVED,
-          reviewedById: reviewerId,
-          reviewedAt: new Date(),
-          rejectionReason: null,
-        },
+      const item = await prisma.$transaction(async (transaction) => {
+        if (existing.status !== ModerationStatus.APPROVED) {
+          await transaction.documentChunk.deleteMany({ where: { resourceId: id } });
+        }
+        return transaction.resource.update({
+          where: { id },
+          data: {
+            status: ModerationStatus.APPROVED,
+            reviewedById: reviewerId,
+            reviewedAt: new Date(),
+            rejectionReason: null,
+          },
+        });
       });
-      res.status(200).json({ message: 'Resource approved.', item });
+      res.status(200).json({
+        message: 'Resource approved and queued for document ingestion.',
+        item,
+      });
       return;
     }
 
@@ -93,16 +101,24 @@ export const approveModerationItem = async (
       res.status(404).json({ error: 'Not Found', message: 'Paper not found.' });
       return;
     }
-    const item = await prisma.paper.update({
-      where: { id },
-      data: {
-        status: ModerationStatus.APPROVED,
-        reviewedById: reviewerId,
-        reviewedAt: new Date(),
-        rejectionReason: null,
-      },
+    const item = await prisma.$transaction(async (transaction) => {
+      if (existing.status !== ModerationStatus.APPROVED) {
+        await transaction.documentChunk.deleteMany({ where: { paperId: id } });
+      }
+      return transaction.paper.update({
+        where: { id },
+        data: {
+          status: ModerationStatus.APPROVED,
+          reviewedById: reviewerId,
+          reviewedAt: new Date(),
+          rejectionReason: null,
+        },
+      });
     });
-    res.status(200).json({ message: 'Paper approved.', item });
+    res.status(200).json({
+      message: 'Paper approved and queued for document ingestion.',
+      item,
+    });
   } catch (error: any) {
     console.error('Approve moderation item error:', error);
     res.status(500).json({ error: 'Server Error', message: error.message });

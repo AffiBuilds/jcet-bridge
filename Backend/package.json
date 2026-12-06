@@ -15,9 +15,11 @@
     "admin:create": "tsx scripts/create-admin.ts",
     "import:manifest": "tsx scripts/generate-import-manifest.ts",
     "import:files": "tsx scripts/import-files.ts",
+    "ingest:documents": "tsx scripts/ingest-documents.ts",
     "test": "vitest run"
   },
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.11.0",
@@ -31,6 +33,7 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
+    "pdf-parse": "^2.4.5",
     "socket.io": "^4.8.1",
     "zod": "^4.6.7"
   },

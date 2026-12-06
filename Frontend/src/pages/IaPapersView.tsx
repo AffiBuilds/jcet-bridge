@@ -1,225 +1,355 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import {
-  FileCheck2,
-  Download,
-  Eye,
-  CheckCircle2,
-  Calendar,
-  Clock,
-  Award,
-  Layers,
-} from 'lucide-react';
-import { IA_PAPERS } from '../data/mockData';
-import { IaPaper } from '../types';
-import { Modal } from '../components/Modal';
-import { lazyDownloadResource } from '../utils/lazyDownload';
+import { AlertCircle, ExternalLink, FileText, RefreshCw, Upload } from 'lucide-react';
+import { ApiError, papersApi, subjectsApi } from '../services/api';
+import type { PaperCategory, PaperItem, SubjectItem } from '../types/api';
+import type { DashboardContextType } from './DashboardLayout';
+import { useAuth } from '../context/AuthContext';
+import { UploadFileField } from '../components/uploads/UploadFileField';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
+import { Skeleton } from '../components/ui/Skeleton';
+import { StatusPill } from '../components/ui/StatusPill';
+import { Toast } from '../components/ui/Toast';
+
+const PAPER_CATEGORIES: { value: PaperCategory | 'All'; label: string }[] = [
+  { value: 'All', label: 'All categories' },
+  { value: 'IA_1', label: 'IA 1' },
+  { value: 'IA_2', label: 'IA 2' },
+  { value: 'SEMESTER_END', label: 'Semester end' },
+];
+
+function moderationTone(status: PaperItem['status']): 'success' | 'warning' | 'danger' {
+  if (status === 'APPROVED') return 'success';
+  return status === 'REJECTED' ? 'danger' : 'warning';
+}
 
 export const IaPapersView: React.FC = () => {
-  const { searchQuery } = useOutletContext<{ searchQuery: string }>();
-  const [selectedScheme, setSelectedScheme] = useState('All');
-  const [selectedIaType, setSelectedIaType] = useState('All');
-  const [previewPaper, setPreviewPaper] = useState<IaPaper | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const { searchQuery } = useOutletContext<DashboardContextType>();
+  const { user } = useAuth();
+  const isStudent = user?.role === 'STUDENT';
+  const [papers, setPapers] = useState<PaperItem[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [semester, setSemester] = useState(
+    String(user && 'semester' in user && user.semester ? user.semester : 'All')
+  );
+  const [subjectCode, setSubjectCode] = useState('All');
+  const [category, setCategory] = useState<PaperCategory | 'All'>('All');
+  const [year, setYear] = useState('All');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
 
-  const filtered = IA_PAPERS.filter((p) => {
-    const matchesSearch =
-      p.subjectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.subjectCode.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesScheme = selectedScheme === 'All' || p.scheme === selectedScheme;
-    const matchesIaType = selectedIaType === 'All' || p.iaType === selectedIaType;
-    return matchesSearch && matchesScheme && matchesIaType;
-  });
+  const [uploadSubject, setUploadSubject] = useState('');
+  const [uploadCategory, setUploadCategory] = useState<PaperCategory>('IA_1');
+  const [academicYear, setAcademicYear] = useState(
+    `${new Date().getFullYear()}-${String(new Date().getFullYear() + 1).slice(-2)}`
+  );
+  const [maxMarks, setMaxMarks] = useState('');
+  const [duration, setDuration] = useState('');
+  const [file, setFile] = useState<File | null>(null);
 
-  const handleDownloadPaper = async (paper: IaPaper) => {
-    // Lazy on-demand download
-    await lazyDownloadResource({
-      id: paper.id,
-      title: `${paper.subjectName}_${paper.iaType}_${paper.academicYear}`,
-      fileSize: paper.fileSize,
-      format: 'pdf',
+  const loadPapers = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await papersApi.getPapers({
+        semester: semester === 'All' ? undefined : Number(semester),
+        category,
+        search: searchQuery.trim() || undefined,
+      });
+      setPapers(result.papers);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load papers.');
+    } finally {
+      setLoading(false);
+    }
+  }, [semester, category, searchQuery]);
+
+  useEffect(() => {
+    void subjectsApi
+      .getSubjects()
+      .then(({ subjects: loaded }) => {
+        setSubjects(loaded);
+        if (loaded.length) setUploadSubject(loaded[0].code);
+      })
+      .catch((err: unknown) =>
+        setError(err instanceof ApiError ? err.message : 'Unable to load subjects.')
+      );
+  }, []);
+
+  useEffect(() => {
+    void loadPapers();
+  }, [loadPapers]);
+
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return papers.filter((paper) => {
+      const matchesSubject = subjectCode === 'All' || paper.subjectCode === subjectCode;
+      const matchesYear = year === 'All' || paper.academicYear === year;
+      const matchesSearch =
+        !query ||
+        paper.subjectName.toLowerCase().includes(query) ||
+        paper.subjectCode.toLowerCase().includes(query) ||
+        paper.academicYear.toLowerCase().includes(query);
+      return matchesSubject && matchesYear && matchesSearch;
     });
-    setToastMsg(`Downloaded ${paper.iaType} Question Paper: ${paper.subjectCode}`);
-    setTimeout(() => setToastMsg(null), 3000);
+  }, [papers, searchQuery, subjectCode, year]);
+
+  const ownPapers = filtered.filter((paper) => paper.uploadedBy === user?.name);
+  const subjectOptions = [
+    { value: 'All', label: 'All subjects' },
+    ...subjects
+      .filter((subject) => semester === 'All' || subject.semester === Number(semester))
+      .map((subject) => ({ value: subject.code, label: `${subject.code} · ${subject.name}` })),
+  ];
+  const years = Array.from(new Set(papers.map((paper) => paper.academicYear)));
+
+  const handleUpload = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!file) {
+      setToast({ message: 'Select a file before uploading.', tone: 'error' });
+      return;
+    }
+    if (!academicYear.trim()) {
+      setToast({ message: 'Academic year is required.', tone: 'error' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await papersApi.createPaper(
+        {
+          subjectCode: uploadSubject,
+          category: uploadCategory,
+          academicYear: academicYear.trim(),
+          maxMarks: maxMarks ? Number(maxMarks) : undefined,
+          duration: duration.trim() || '60 minutes',
+        },
+        file
+      );
+      setToast({ message: response.message, tone: 'success' });
+      setFile(null);
+      setMaxMarks('');
+      setDuration('');
+      await loadPapers();
+    } catch (err) {
+      setToast({
+        message: err instanceof ApiError ? err.message : 'Paper upload failed.',
+        tone: 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      
-      {/* Toast */}
-      {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#252532] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-xs sm:text-sm">
-          <Download className="w-4 h-4 text-[#C8B4E8]" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-16 w-64 rounded-xl" />
+        <Skeleton className="h-48 w-full rounded-2xl" />
+      </div>
+    );
+  }
 
-      {/* Header Banner */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <span className="text-xs font-bold uppercase tracking-wider text-[#553b7d]">
-              Examination Controller Archive
-            </span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] mt-1">
-            Internal Assessment (IA) Question Papers
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Previous IA-1, IA-2, IA-3 test papers and official VTU model solutions with marking rubrics.
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">Question Papers</h1>
+          <p className="mt-1 text-xs sm:text-sm text-neutral-500">
+            Browse assessment papers by subject, category, semester, and year.
           </p>
         </div>
+        <Button variant="secondary" size="sm" onClick={() => void loadPapers()}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </Button>
+      </div>
 
-        {/* Filter controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedIaType}
-            onChange={(e) => setSelectedIaType(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs font-bold text-[#252532]"
-          >
-            <option value="All">All Tests (IA 1, 2, 3)</option>
-            <option value="IA-1">IA-1 Only</option>
-            <option value="IA-2">IA-2 Only</option>
-            <option value="Semester End">Semester End VTU</option>
-          </select>
+      {isStudent && (
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#252532]">
+            <Upload className="h-4 w-4 text-[#7C51B0]" />
+            Upload a paper
+          </h2>
+          <form onSubmit={handleUpload} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Select
+              label="Subject"
+              value={uploadSubject}
+              onChange={(event) => setUploadSubject(event.target.value)}
+              options={subjects.map((subject) => ({
+                value: subject.code,
+                label: `${subject.code} · ${subject.name}`,
+              }))}
+              required
+            />
+            <Select
+              label="Category"
+              value={uploadCategory}
+              onChange={(event) => setUploadCategory(event.target.value as PaperCategory)}
+              options={PAPER_CATEGORIES.filter((option) => option.value !== 'All')}
+            />
+            <Input
+              label="Academic year"
+              value={academicYear}
+              onChange={(event) => setAcademicYear(event.target.value)}
+              placeholder="2026-27"
+              required
+            />
+            <Input
+              label="Maximum marks (optional)"
+              type="number"
+              min={1}
+              max={200}
+              value={maxMarks}
+              onChange={(event) => setMaxMarks(event.target.value)}
+              placeholder="Defaults to 30"
+            />
+            <Input
+              label="Duration (optional)"
+              value={duration}
+              onChange={(event) => setDuration(event.target.value)}
+              placeholder="Defaults to 60 minutes"
+            />
+            <div className="md:col-span-2">
+              <UploadFileField file={file} onChange={setFile} disabled={busy} />
+            </div>
+            <div className="md:col-span-2">
+              <Button type="submit" loading={busy} disabled={!subjects.length}>
+                Upload paper
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
-          <select
-            value={selectedScheme}
-            onChange={(e) => setSelectedScheme(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs font-bold text-[#252532]"
-          >
-            <option value="All">All Schemes</option>
-            <option value="2022 Scheme">2022 Scheme</option>
-            <option value="2021 Scheme">2021 Scheme</option>
-          </select>
+      {isStudent && (
+        <section className="space-y-3">
+          <h2 className="text-base font-bold text-[#252532]">My uploads</h2>
+          <p className="text-[11px] text-neutral-500">
+            Rejected papers and rejection reasons are not included in the current papers API response.
+          </p>
+          {ownPapers.length ? (
+            <div className="space-y-3">
+              {ownPapers.map((paper) => (
+                <PaperCard key={paper.id} paper={paper} />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-[#E8DDF5] bg-white p-4 text-xs text-neutral-500">
+              No paper uploads are visible yet.
+            </p>
+          )}
+        </section>
+      )}
+
+      <Card className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <Select
+          aria-label="Filter papers by semester"
+          value={semester}
+          onChange={(event) => {
+            setSemester(event.target.value);
+            setSubjectCode('All');
+          }}
+          options={[
+            { value: 'All', label: 'All semesters' },
+            ...Array.from({ length: 8 }, (_, index) => ({
+              value: String(index + 1),
+              label: `Semester ${index + 1}`,
+            })),
+          ]}
+        />
+        <Select
+          aria-label="Filter papers by subject"
+          value={subjectCode}
+          onChange={(event) => setSubjectCode(event.target.value)}
+          options={subjectOptions}
+        />
+        <Select
+          aria-label="Filter papers by category"
+          value={category}
+          onChange={(event) => setCategory(event.target.value as PaperCategory | 'All')}
+          options={PAPER_CATEGORIES}
+        />
+        <Select
+          aria-label="Filter papers by year"
+          value={year}
+          onChange={(event) => setYear(event.target.value)}
+          options={[
+            { value: 'All', label: 'All years' },
+            ...years.map((item) => ({ value: item, label: item })),
+          ]}
+        />
+      </Card>
+
+      {error ? (
+        <EmptyState
+          icon={<AlertCircle className="h-5 w-5" />}
+          title="Could not load papers"
+          description={error}
+          action={<Button size="sm" onClick={() => void loadPapers()}>Try again</Button>}
+        />
+      ) : filtered.length ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {filtered.map((paper) => (
+            <PaperCard key={paper.id} paper={paper} />
+          ))}
         </div>
-      </div>
-
-      {/* Grid of IA Papers */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filtered.map((paper) => (
-          <div
-            key={paper.id}
-            className="p-5 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs hover:border-[#C8B4E8] transition-all flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#E8DDF5] text-[#553b7d]">
-                  {paper.iaType}
-                </span>
-                <span className="text-[10px] font-mono text-neutral-500">
-                  {paper.scheme}
-                </span>
-              </div>
-
-              <h3 className="text-base font-bold text-[#252532] mb-1 line-clamp-1">
-                {paper.subjectName}
-              </h3>
-              <p className="text-xs font-mono font-semibold text-[#7c51b0] mb-3">
-                {paper.subjectCode} • Sem {paper.semester}
-              </p>
-
-              <div className="p-3 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] space-y-1.5 text-xs text-neutral-600 mb-4">
-                <div className="flex justify-between">
-                  <span>Max Marks:</span>
-                  <span className="font-bold text-[#252532]">{paper.maxMarks} marks</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Duration:</span>
-                  <span className="font-bold text-[#252532]">{paper.duration}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Academic Year:</span>
-                  <span>{paper.academicYear}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-neutral-100 flex items-center justify-between">
-              <div>
-                {paper.hasSolutionKey ? (
-                  <span className="text-[10px] font-bold text-emerald-700 bg-[#D5EBE5] px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> Model Solution
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-neutral-400">Question Paper</span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setPreviewPaper(paper)}
-                  className="p-1.5 rounded-xl bg-[#F8F7FB] hover:bg-[#E8DDF5] text-neutral-600 hover:text-[#252532] transition-colors"
-                  title="View Details"
-                >
-                  <Eye className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => handleDownloadPaper(paper)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C8B4E8] hover:bg-[#baa0e2] text-[#252532] text-xs font-bold transition-all shadow-2xs"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>PDF ({paper.fileSize})</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Preview Modal */}
-      <Modal
-        isOpen={!!previewPaper}
-        onClose={() => setPreviewPaper(null)}
-        title={`${previewPaper?.subjectName} (${previewPaper?.iaType})`}
-        subtitle={`Course Code: ${previewPaper?.subjectCode} • ${previewPaper?.scheme}`}
-      >
-        {previewPaper && (
-          <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <p><strong>Evaluation:</strong> {previewPaper.iaType} (CIE Component)</p>
-                <p><strong>Max Marks:</strong> {previewPaper.maxMarks}</p>
-                <p><strong>Duration:</strong> {previewPaper.duration}</p>
-                <p><strong>Scheme:</strong> {previewPaper.scheme}</p>
-              </div>
-              <p className="pt-2 border-t border-[#E8DDF5] text-neutral-600">
-                Official question paper structured adhering to VTU Bloom's Taxonomy (L1 Remember, L2 Understand, L3 Apply, L4 Analyze).
-              </p>
-            </div>
-
-            <div className="p-5 rounded-2xl border-2 border-dashed border-[#E8DDF5] text-center space-y-1">
-              <Award className="w-8 h-8 text-[#7c51b0] mx-auto mb-1" />
-              <p className="text-xs font-bold text-[#252532]">
-                Includes Model Answer Key with Step-by-Step Marking Scheme
-              </p>
-              <p className="text-[11px] text-neutral-500">
-                Prepared by JCET Senior Faculty & Board of Examiners
-              </p>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setPreviewPaper(null)}
-                className="px-4 py-2 rounded-xl border border-neutral-200 text-xs font-semibold"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  handleDownloadPaper(previewPaper);
-                  setPreviewPaper(null);
-                }}
-                className="px-5 py-2 rounded-xl bg-[#C8B4E8] text-xs font-bold text-[#252532]"
-              >
-                Download Paper ({previewPaper.fileSize})
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
+      ) : (
+        <EmptyState
+          icon={<FileText className="h-5 w-5" />}
+          title="No papers found"
+          description="Try adjusting the available filters."
+        />
+      )}
+      <Toast
+        message={toast?.message || null}
+        tone={toast?.tone}
+        onClose={() => setToast(null)}
+      />
     </div>
   );
 };
+
+type PaperDisplayItem = PaperItem & { rejectionReason?: string | null };
+
+const PaperCard: React.FC<{ paper: PaperDisplayItem }> = ({ paper }) => (
+  <Card className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusPill tone="info" label={paper.category.replaceAll('_', ' ')} />
+        <StatusPill
+          tone={moderationTone(paper.status)}
+          label={paper.status.charAt(0) + paper.status.slice(1).toLowerCase()}
+        />
+      </div>
+      <span className="text-[11px] text-neutral-500">{paper.fileSize}</span>
+    </div>
+    <div>
+      <h3 className="font-bold text-[#252532]">{paper.subjectName}</h3>
+      <p className="text-xs text-neutral-500">
+        {paper.subjectCode} · Semester {paper.semester} · {paper.academicYear}
+      </p>
+    </div>
+    <p className="text-xs text-neutral-600">
+      {paper.maxMarks} marks · {paper.duration} · Uploaded by {paper.uploadedBy}
+    </p>
+    {paper.status === 'REJECTED' && paper.rejectionReason && (
+      <p className="text-xs text-rose-700">Reason: {paper.rejectionReason}</p>
+    )}
+    {paper.fileUrl && (
+      <a
+        href={paper.fileUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C51B0] hover:underline"
+      >
+        Open or Download <ExternalLink className="h-3 w-3" />
+      </a>
+    )}
+  </Card>
+);

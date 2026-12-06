@@ -1,6 +1,6 @@
 # JCET Bridge Backend Architecture & Implementation Plan
 
-A comprehensive, beginner-friendly guide to building a scalable REST API + WebSocket backend with **PostgreSQL**, **Socket.io**, **Local RAG / Local LLM**, and production-grade third-party integrations (**WhatsApp Business API**, **Cloudinary**, **Google Calendar API**) tailored for the **JCET Bridge** portal.
+A comprehensive, beginner-friendly guide to building a scalable REST API + WebSocket backend with **PostgreSQL**, **Socket.io**, **Gemini RAG**, and production-grade third-party integrations (**WhatsApp Business API**, **Cloudinary**, **Google Calendar API**) tailored for the **JCET Bridge** portal.
 
 ---
 
@@ -18,7 +18,7 @@ flowchart TD
         HTTP["Express REST Routers\n(/api/auth, /api/academics, etc.)"]
         WSS["Socket.io WebSocket Server\n(Live Announcements, Alerts, Live Chat)"]
         MW["Middleware\n(JWT Auth, Error Handler, Cloudinary Multer)"]
-        RAG["Local RAG & Local LLM Service\n(Ollama + LangChain / pgvector)"]
+        RAG["Gemini RAG Service\n(Approved Chunks + pgvector)"]
     end
 
     subgraph DB["PostgreSQL Database (Prisma ORM)"]
@@ -29,7 +29,7 @@ flowchart TD
         Cloudinary["☁️ Cloudinary API\n(PDF Notes, IA Papers, Submissions, Avatars)"]
         WhatsApp["💬 WhatsApp Business API\n(Attendance & Urgency Alerts)"]
         GCal["📅 Google Calendar API\n(Exam & Assignment Sync)"]
-        Ollama["🦙 Local Ollama Engine\n(Llama 3.2 / Mistral on localhost:11434)"]
+        Gemini["Google Gemini API\n(Chat + Embeddings)"]
     end
 
     Mobile & Tablet & Laptop -->|REST API Requests| HTTP
@@ -40,7 +40,7 @@ flowchart TD
     HTTP --> WhatsApp
     HTTP --> GCal
     HTTP --> RAG
-    RAG --> Ollama
+    RAG --> Gemini
     RAG --> PG
 ```
 
@@ -57,7 +57,7 @@ flowchart TD
 | **File & Media Storage** | **[Cloudinary](https://cloudinary.com/)** | CDN-accelerated cloud storage for student notes, question paper PDFs, and assignment submissions. |
 | **Messaging & Alerts** | **WhatsApp Business API** | Automated alerts for critical attendance (< 75%), exam timetables, and assignment deadlines. |
 | **Calendar Sync** | **Google Calendar API** | Allows students to sync exam schedules and assignment due dates with one click. |
-| **AI / Assistant** | **Local RAG + Local LLM (Ollama)** | 100% private, zero-cost AI running Llama 3.2 on your machine with college notes retrieval via `pgvector`. |
+| **AI / Assistant** | **Gemini RAG + pgvector** | Answers from approved course documents, cites subject/page sources, and declines when retrieved context is insufficient. |
 
 ---
 
@@ -277,14 +277,12 @@ erDiagram
   - **One-Click Sync:** Generates `.ics` calendar subscriptions or synchronizes directly via Google Calendar OAuth2 API.
   - Students can add IA-1, IA-2, and IA-3 examination timetables and assignment submission deadlines directly to their personal Google Calendars with reminder notifications.
 
-### 4. Local RAG & Local LLM (Ollama)
+### 4. Gemini RAG Assistant
 - **How it works:**
-  - **Ollama Engine:** Runs locally on `http://localhost:11434` with `llama3.2:3b` or `mistral`.
-  - **Document Ingestion:** When academic notes or syllabus PDFs are uploaded, text is chunked and stored in PostgreSQL (`pgvector`) or a local vector store.
-  - **Query Pipeline:** When a student asks a doubt in the AI Assistant:
-    1. The question is matched against relevant syllabus chunks.
-    2. The matched notes + question are sent to Ollama.
-    3. Ollama answers with factual context directly from JCET course material, streamed back via **WebSockets / Server-Sent Events**.
+  - **Document Ingestion:** Approved PDFs are extracted, chunked, embedded, and stored in PostgreSQL (`pgvector`).
+  - **Query Pipeline:** `POST /api/ai/chat` embeds the question, searches only chunks whose Resource or Paper is approved, and passes relevant context to Gemini.
+  - The endpoint returns cited source metadata and a fixed no-context answer when no chunks meet the similarity threshold.
+  - Per-user minute and daily request limits protect the Gemini API.
 
 ---
 
@@ -293,7 +291,7 @@ erDiagram
 ```
 Backend/
 ├── src/
-│   ├── config/             # DB, Cloudinary, WhatsApp, Ollama configs
+│   ├── config/             # DB, Cloudinary, WhatsApp, Gemini configs
 │   │   ├── db.ts           # Prisma client
 │   │   ├── cloudinary.ts   # Cloudinary SDK credentials
 │   │   ├── whatsapp.ts     # WhatsApp Business API client
@@ -322,7 +320,7 @@ Backend/
 │   ├── services/           # Business logic & 3rd party APIs
 │   │   ├── whatsapp.service.ts
 │   │   ├── calendar.service.ts
-│   │   ├── rag.service.ts           # Ollama client + chunk search
+│   │   ├── rag.service.ts           # Gemini RAG + approved chunk search
 │   │   └── socket.service.ts        # Socket event emitters
 │   ├── types/
 │   └── app.ts              # Express + HTTP Server + Socket.io entry
@@ -346,7 +344,7 @@ flowchart TD
     P4["Phase 4: Cloudinary Storage\nSecure PDF uploads for Notes & Papers"]
     P5["Phase 5: Real-time Socket.io & WhatsApp\nInstant notice broadcasts & WhatsApp attendance alerts"]
     P6["Phase 6: Google Calendar Sync\nOne-click exam & assignment sync"]
-    P7["Phase 7: Local RAG with Ollama\nPrivate syllabus Q&A with pgvector"]
+    P7["Phase 7: Gemini RAG\nApproved syllabus Q&A with pgvector"]
     P8["Phase 8: Frontend Connection\nReplace mock data with live APIs & test all device viewports"]
 
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7 --> P8
@@ -363,5 +361,5 @@ flowchart TD
 - [x] **Backend Phase 4:** Integrate Cloudinary and Multer memory streaming for academic file uploads.
 - [x] **Backend Phase 5:** Connect Socket.io for live announcements and WhatsApp Business API for attendance alerts.
 - [x] **Backend Phase 6:** Implement Google Calendar sync and RFC 5545 `.ics` export endpoints.
-- [x] **Backend Phase 7:** Setup Local RAG engine connecting Ollama with syllabus notes and curriculum fallback.
+- [x] **Backend Phase 7:** Add Gemini RAG over approved syllabus notes with a no-context response.
 - [x] **Backend Phase 8:** Wire up frontend API client with automatic token injection and offline resilience.

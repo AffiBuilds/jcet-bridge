@@ -6,7 +6,7 @@
 [![Backend](https://img.shields.io/badge/Backend-Node.js_+_Express_+_TypeScript-3178c6?style=flat-square&logo=typescript)](Backend/)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL_+_Prisma_ORM-336791?style=flat-square&logo=postgresql)](Backend/prisma/schema.prisma)
 [![Real-Time](https://img.shields.io/badge/Real--Time-Socket.io-010101?style=flat-square&logo=socketdotio)](Backend/src/config/socket.ts)
-[![AI Engine](https://img.shields.io/badge/AI-Local_RAG_+_Ollama_Llama_3.2-black?style=flat-square)](Backend/src/services/rag.service.ts)
+[![AI Engine](https://img.shields.io/badge/AI-Gemini_RAG-4285F4?style=flat-square)](Backend/src/services/rag.service.ts)
 
 ---
 
@@ -20,7 +20,7 @@ College academic management is often fragmented across multiple disparate notice
 - **Examination Archives:** Previous year Internal Assessment (IA) and Semester-End test papers scoped to the **CSE branch (VTU 2022 scheme)**.
 - **Automated Alerts:** WhatsApp Business API notifications for critical attendance (< 75%) and exam timetables.
 - **Exam & Calendar Sync:** One-click Google Calendar integration and RFC 5545 `.ics` export.
-- **Local RAG Academic Companion:** Private, zero-subscription-cost AI tutor running on local Ollama to answer student syllabus questions.
+- **Gemini RAG Academic Companion:** Answers from approved uploaded course material, with semantic retrieval, citations, and per-user request limits.
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TD
         Cloudinary["☁️ Cloudinary CDN\n(PDF Notes, IA Papers, Submissions)"]
         WhatsApp["💬 WhatsApp Business API\n(Attendance & Urgency Alerts)"]
         GCal["📅 Google Calendar API\n(One-Click Event Sync & .ics)"]
-        Ollama["🦙 Local Ollama Engine\n(Llama 3.2 on localhost:11434)"]
+        Gemini["Google Gemini API\n(Chat + Embeddings)"]
     end
 
     Mobile & Tablet & Laptop -->|REST API Requests| RateLimit
@@ -64,8 +64,8 @@ flowchart TD
     UploadMW --> Cloudinary
     Router --> WhatsApp
     Router --> GCal
-    Router --> Ollama
-    Ollama <-->|Context Chunks| PG
+    Router --> Gemini
+    Router <-->|Approved Context Chunks| PG
 ```
 
 ### ⚡ 3,000 Concurrent Sign-in Traffic Management
@@ -105,11 +105,11 @@ The backend has been explicitly engineered to handle **3,000+ simultaneous stude
 2. The endpoint `GET /api/calendar/sync-link` returns a pre-formatted Google Calendar event URL.
 3. The endpoint `GET /api/calendar/export-ics` compiles all upcoming IA-1, IA-2, and assignment deadlines into an RFC 5545 standard `.ics` file compatible with Google Calendar, Apple Calendar, and Microsoft Outlook.
 
-### E. Local RAG AI Tutor Workflow
+### E. Gemini RAG AI Tutor Workflow
 1. Student asks an academic question (e.g., *"Explain Dijkstra's Algorithm for IA-2"*).
-2. `POST /api/ai/chat` queries PostgreSQL's `DocumentChunk` (`document_chunks`) table to retrieve matching course syllabus chunks.
-3. The retrieved syllabus text is injected into the prompt and dispatched to **Ollama** running locally on `http://localhost:11434` (`llama3.2`).
-4. The local model generates a factual, hallucination-free response referencing verified VTU course notes. If Ollama is offline, a curriculum fallback engine answers seamlessly.
+2. `POST /api/ai/chat` embeds the question and searches approved `document_chunks` using pgvector cosine similarity.
+3. If relevant material is found, the Gemini chat model is prompted to answer only from that context and cite its subject and page.
+4. If no material passes the similarity threshold, the endpoint returns a fixed no-context answer without calling Gemini.
 
 ---
 
@@ -131,7 +131,7 @@ The backend has been explicitly engineered to handle **3,000+ simultaneous stude
 - [x] **Cloudinary Storage:** Created Multer memory streaming middleware and upload route (`Backend/src/routes/upload.routes.ts`).
 - [x] **WhatsApp Business API:** Created automated alert dispatcher for critical attendance warnings and urgent notices (`Backend/src/services/whatsapp.service.ts`).
 - [x] **Google Calendar Integration:** Created one-click calendar link generator and RFC 5545 `.ics` schedule exporter (`Backend/src/services/calendar.service.ts`).
-- [x] **Local RAG & Ollama AI:** Integrated local Llama 3.2 engine with syllabus chunk retrieval and curriculum fallbacks (`Backend/src/services/rag.service.ts`).
+- [x] **Gemini RAG AI:** Added approved-document vector retrieval, citation sources, and a no-context response (`Backend/src/services/rag.service.ts`).
 - [x] **Frontend API Client:** Built [`Frontend/src/services/api.ts`](Frontend/src/services/api.ts) with automatic Bearer token injection and offline resilience.
 
 ---
@@ -142,7 +142,7 @@ The backend has been explicitly engineered to handle **3,000+ simultaneous stude
 - [ ] **Frontend-Backend Integration:** Connect React frontend views to the live Express REST APIs and Socket.io server, and build the Library / Admin UI flows.
 - [ ] **Cloudinary Production Credentials:** Add live `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` to `Backend/.env`.
 - [ ] **WhatsApp Business Live Credentials:** Add Meta Graph API tokens to `Backend/.env` for live student SMS/WhatsApp alerts.
-- [ ] **Start Local Ollama:** Ensure Ollama is running (`ollama run llama3.2`) for full local AI model execution.
+- [ ] **Gemini Configuration:** Set the Gemini API key and chat/embedding model names in `Backend/.env`.
 
 ---
 
@@ -151,7 +151,6 @@ The backend has been explicitly engineered to handle **3,000+ simultaneous stude
 ### Prerequisites
 - Node.js (v18 or higher)
 - npm (v9 or higher)
-- (Optional) [Ollama](https://ollama.com/) for local AI
 
 ### Step 1: Run Frontend
 ```powershell

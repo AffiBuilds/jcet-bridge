@@ -32,6 +32,21 @@ const DashboardHome = lazy(() =>
 const TrackRecordView = lazy(() =>
   import('./pages/TrackRecordView').then((m) => ({ default: m.TrackRecordView }))
 );
+const ResourcesView = lazy(() =>
+  import('./pages/ResourcesView').then((m) => ({ default: m.ResourcesView }))
+);
+const IaPapersView = lazy(() =>
+  import('./pages/IaPapersView').then((m) => ({ default: m.IaPapersView }))
+);
+const AssignmentsView = lazy(() =>
+  import('./pages/AssignmentsView').then((m) => ({ default: m.AssignmentsView }))
+);
+const ResourceUploadView = lazy(() =>
+  import('./pages/ResourceUploadView').then((m) => ({ default: m.ResourceUploadView }))
+);
+const ModerationView = lazy(() =>
+  import('./pages/ModerationView').then((m) => ({ default: m.ModerationView }))
+);
 const AnnouncementsView = lazy(() =>
   import('./pages/AnnouncementsView').then((m) => ({ default: m.AnnouncementsView }))
 );
@@ -97,6 +112,32 @@ export default function App() {
                   element={
                     <RequireRole roles={['STUDENT']}>
                       <TrackRecordView />
+                    </RequireRole>
+                  }
+                />
+                <Route path="resources" element={<ResourcesView />} />
+                <Route path="papers" element={<IaPapersView />} />
+                <Route
+                  path="assignments"
+                  element={
+                    <RequireRole roles={['STUDENT', 'LECTURER']}>
+                      <AssignmentsView />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="resources/upload"
+                  element={
+                    <RequireRole roles={['LECTURER']}>
+                      <ResourceUploadView />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="moderation"
+                  element={
+                    <RequireRole roles={['LECTURER']}>
+                      <ModerationView />
                     </RequireRole>
                   }
                 />

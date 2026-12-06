@@ -1,269 +1,384 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import {
-  ClipboardList,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Upload,
-  FileCheck2,
-  Calendar,
-  FileText,
-  Download,
-} from 'lucide-react';
-import { ASSIGNMENTS, CURRENT_STUDENT } from '../data/mockData';
-import { Assignment } from '../types';
-import { Modal } from '../components/Modal';
+import { AlertCircle, ExternalLink, FileText, RefreshCw, Upload } from 'lucide-react';
+import { ApiError, assignmentsApi, subjectsApi } from '../services/api';
+import type { AssignmentItem, AssignmentCreateRequest, Priority, SubjectItem } from '../types/api';
+import type { DashboardContextType } from './DashboardLayout';
+import { useAuth } from '../context/AuthContext';
+import { UploadFileField } from '../components/uploads/UploadFileField';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
+import { Skeleton } from '../components/ui/Skeleton';
+import { StatusPill } from '../components/ui/StatusPill';
+import { Toast } from '../components/ui/Toast';
+
+const PRIORITIES: Priority[] = ['HIGH', 'MEDIUM', 'LOW'];
+
+function isPastDue(dueDate: string): boolean {
+  const today = new Date();
+  const localToday = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-');
+  return localToday > dueDate;
+}
+
+function displayDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString();
+}
 
 export const AssignmentsView: React.FC = () => {
-  const { searchQuery } = useOutletContext<{ searchQuery: string }>();
-  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'submitted'>('all');
-  const [selectedAsgn, setSelectedAsgn] = useState<Assignment | null>(null);
-  const [uploadFileName, setUploadFileName] = useState('');
-  const [submitSuccess, setSubmitSuccess] = useState(false);
-  const [assignmentsList, setAssignmentsList] = useState<Assignment[]>(ASSIGNMENTS);
+  const { searchQuery } = useOutletContext<DashboardContextType>();
+  const { user } = useAuth();
+  const isLecturer = user?.role === 'LECTURER';
+  const isStudent = user?.role === 'STUDENT';
 
-  const filtered = assignmentsList.filter((a) => {
-    const matchesSearch =
-      a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.subjectName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.subjectCode.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesTab =
-      activeTab === 'all' ||
-      (activeTab === 'pending' && a.status === 'pending') ||
-      (activeTab === 'submitted' && a.status === 'submitted');
-    return matchesSearch && matchesTab;
-  });
+  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
+  const [uploadingFor, setUploadingFor] = useState<AssignmentItem | null>(null);
+  const [submissionFile, setSubmissionFile] = useState<File | null>(null);
 
-  const handleConfirmSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadFileName || !selectedAsgn) return;
+  const [title, setTitle] = useState('');
+  const [subjectCode, setSubjectCode] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [priority, setPriority] = useState<Priority>('MEDIUM');
+  const [maxScore, setMaxScore] = useState('25');
+  const [description, setDescription] = useState('');
+  const [attachment, setAttachment] = useState<File | null>(null);
 
-    setSubmitSuccess(true);
-    setTimeout(() => {
-      setAssignmentsList((prev) =>
-        prev.map((item) =>
-          item.id === selectedAsgn.id
-            ? {
-                ...item,
-                status: 'submitted',
-                submittedFile: uploadFileName,
-                submissionDate: 'Just now',
-                score: 'Under Review',
-              }
-            : item
-        )
+  const loadAssignments = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await assignmentsApi.getAssignments();
+      setAssignments(result.assignments);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to load assignments.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAssignments();
+  }, [loadAssignments]);
+
+  useEffect(() => {
+    if (!isLecturer) return;
+    void subjectsApi
+      .getSubjects()
+      .then(({ subjects: loaded }) => {
+        setSubjects(loaded);
+        if (loaded.length) setSubjectCode(loaded[0].code);
+      })
+      .catch((err: unknown) =>
+        setError(err instanceof ApiError ? err.message : 'Unable to load subjects.')
       );
-      setSubmitSuccess(false);
-      setSelectedAsgn(null);
-      setUploadFileName('');
-    }, 1200);
+  }, [isLecturer]);
+
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return assignments.filter(
+      (assignment) =>
+        !query ||
+        assignment.title.toLowerCase().includes(query) ||
+        assignment.subjectName.toLowerCase().includes(query) ||
+        assignment.subjectCode.toLowerCase().includes(query)
+    );
+  }, [assignments, searchQuery]);
+
+  const submitAssignment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!uploadingFor || !submissionFile) {
+      setToast({ message: 'Choose a file before submitting.', tone: 'error' });
+      return;
+    }
+    if (isPastDue(uploadingFor.dueDate)) {
+      setToast({ message: 'The due date has passed. Submissions are closed.', tone: 'error' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await assignmentsApi.submitAssignment(uploadingFor.id, submissionFile);
+      setToast({ message: result.message, tone: 'success' });
+      setUploadingFor(null);
+      setSubmissionFile(null);
+      await loadAssignments();
+    } catch (err) {
+      setToast({
+        message: err instanceof ApiError ? err.message : 'Assignment submission failed.',
+        tone: 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
+  const createAssignment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    const payload: AssignmentCreateRequest = {
+      title: title.trim(),
+      subjectCode,
+      dueDate: new Date(dueDate).toISOString(),
+      priority,
+      maxScore: Number(maxScore),
+      description: description.trim(),
+    };
+    try {
+      const result = await assignmentsApi.createAssignment(payload, attachment || undefined);
+      setToast({ message: result.message, tone: 'success' });
+      setTitle('');
+      setDueDate('');
+      setDescription('');
+      setAttachment(null);
+      await loadAssignments();
+    } catch (err) {
+      setToast({
+        message: err instanceof ApiError ? err.message : 'Assignment creation failed.',
+        tone: 'error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-16 w-64 rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      
-      {/* Header Banner */}
-      <div className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-            <span className="text-xs font-bold uppercase tracking-wider text-[#705809]">
-              Internal Assessment Submissions
-            </span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-[#252532] font-['Space_Grotesk'] mt-1">
-            Course Assignments & Lab Reports
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Submit coursework before deadlines to secure full continuous internal evaluation (CIE) marks.
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">Assignments</h1>
+          <p className="mt-1 text-xs sm:text-sm text-neutral-500">
+            Track coursework deadlines and submissions.
           </p>
         </div>
-
-        {/* Tab Switcher */}
-        <div className="flex p-1 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] self-start sm:self-auto">
-          <button
-            onClick={() => setActiveTab('all')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'all'
-                ? 'bg-[#C8B4E8] text-[#252532] shadow-xs'
-                : 'text-neutral-500 hover:text-neutral-800'
-            }`}
-          >
-            All ({assignmentsList.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('pending')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'pending'
-                ? 'bg-[#C8B4E8] text-[#252532] shadow-xs'
-                : 'text-neutral-500 hover:text-neutral-800'
-            }`}
-          >
-            Pending ({assignmentsList.filter((a) => a.status === 'pending').length})
-          </button>
-          <button
-            onClick={() => setActiveTab('submitted')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              activeTab === 'submitted'
-                ? 'bg-[#C8B4E8] text-[#252532] shadow-xs'
-                : 'text-neutral-500 hover:text-neutral-800'
-            }`}
-          >
-            Submitted ({assignmentsList.filter((a) => a.status === 'submitted').length})
-          </button>
-        </div>
+        <Button variant="secondary" size="sm" onClick={() => void loadAssignments()}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </Button>
       </div>
 
-      {/* Assignments List */}
-      <div className="space-y-4">
-        {filtered.map((asg) => (
-          <div
-            key={asg.id}
-            className="p-6 rounded-3xl bg-white border border-[#E8DDF5] shadow-xs hover:border-[#C8B4E8] transition-all flex flex-col md:flex-row md:items-center justify-between gap-6"
-          >
-            <div className="space-y-2 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-[#E8DDF5] text-[#553b7d]">
-                  {asg.subjectCode}
-                </span>
-                <span className="text-xs font-semibold text-neutral-600">
-                  {asg.subjectName}
-                </span>
-                <span className="text-neutral-300">•</span>
-                <span className="text-xs text-neutral-500">{asg.professor}</span>
-                
-                {/* Priority Chip */}
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    asg.priority === 'High'
-                      ? 'bg-rose-100 text-rose-800'
-                      : asg.priority === 'Medium'
-                      ? 'bg-[#F8E7A9] text-[#705809]'
-                      : 'bg-[#D5EBE5] text-[#1b5e4f]'
-                  }`}
-                >
-                  {asg.priority} Priority
-                </span>
-              </div>
-
-              <h3 className="text-base font-bold text-[#252532] font-['Space_Grotesk']">
-                {asg.title}
-              </h3>
-
-              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-3xl">
-                {asg.description}
-              </p>
-
-              {asg.status === 'submitted' && asg.submittedFile && (
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs font-mono text-neutral-700">
-                  <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Submitted: {asg.submittedFile}</span>
-                  <span className="text-neutral-400">({asg.submissionDate})</span>
-                </div>
-              )}
+      {isLecturer && (
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#252532]">
+            <FileText className="h-4 w-4 text-[#7C51B0]" />
+            Create assignment
+          </h2>
+          <form onSubmit={createAssignment} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input label="Title" value={title} onChange={(event) => setTitle(event.target.value)} minLength={2} required />
+            <Select
+              label="Subject"
+              value={subjectCode}
+              onChange={(event) => setSubjectCode(event.target.value)}
+              options={subjects.map((subject) => ({
+                value: subject.code,
+                label: `${subject.code} · ${subject.name}`,
+              }))}
+              required
+            />
+            <Input
+              label="Due date"
+              type="datetime-local"
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
+              required
+            />
+            <Select
+              label="Priority"
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as Priority)}
+              options={PRIORITIES.map((item) => ({
+                value: item,
+                label: `${item[0]}${item.slice(1).toLowerCase()}`,
+              }))}
+            />
+            <Input
+              label="Maximum score"
+              type="number"
+              min={1}
+              max={200}
+              value={maxScore}
+              onChange={(event) => setMaxScore(event.target.value)}
+              required
+            />
+            <label className="space-y-1">
+              <span className="block text-xs font-semibold text-neutral-700">Description</span>
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                minLength={2}
+                required
+                rows={3}
+                className="w-full rounded-xl border border-[#E8DDF5] bg-white px-3 py-2 text-sm text-[#252532] focus:border-[#7C51B0] focus:outline-none"
+              />
+            </label>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-neutral-700">Attachment (optional)</p>
+              <UploadFileField file={attachment} onChange={setAttachment} disabled={busy} />
             </div>
-
-            {/* Right Status & Action */}
-            <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-3 shrink-0 pt-4 sm:pt-0 border-t sm:border-t-0 border-neutral-100">
-              <div className="text-right">
-                <div className="text-xs font-semibold text-neutral-500">
-                  Due: <strong className="text-[#252532]">{asg.dueDate}</strong>
-                </div>
-                <div className="text-[11px] text-neutral-400">
-                  Max Marks: {asg.maxScore}
-                </div>
-              </div>
-
-              {asg.status === 'submitted' ? (
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D5EBE5] text-[#195244] text-xs font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{asg.score || 'Graded'}</span>
-                  </span>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setSelectedAsgn(asg)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C8B4E8] hover:bg-[#b89fe0] text-[#252532] text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Submit Work</span>
-                </button>
-              )}
+            <div className="md:col-span-2">
+              <Button type="submit" loading={busy} disabled={!subjects.length || !dueDate}>
+                Create assignment
+              </Button>
             </div>
-          </div>
-        ))}
-      </div>
+          </form>
+        </Card>
+      )}
 
-      {/* Submission Modal */}
-      <Modal
-        isOpen={!!selectedAsgn}
-        onClose={() => setSelectedAsgn(null)}
-        title={`Submit: ${selectedAsgn?.title}`}
-        subtitle={`${selectedAsgn?.subjectName} (${selectedAsgn?.subjectCode})`}
-      >
-        {selectedAsgn && (
-          <div>
-            {submitSuccess ? (
-              <div className="text-center py-6 space-y-3">
-                <div className="w-12 h-12 rounded-full bg-[#D5EBE5] text-[#1b5e4f] flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-7 h-7" />
-                </div>
-                <h4 className="font-bold text-[#252532]">Submitted Successfully!</h4>
-                <p className="text-xs text-neutral-500">
-                  Uploaded {uploadFileName} to {selectedAsgn.professor}.
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleConfirmSubmit} className="space-y-4">
-                <div className="p-3.5 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] text-xs text-neutral-600">
-                  <span className="font-bold text-[#252532] block mb-1">Assignment Scope:</span>
-                  {selectedAsgn.description}
-                </div>
-
-                <div className="border-2 border-dashed border-[#C8B4E8] rounded-2xl p-6 text-center bg-white">
-                  <Upload className="w-8 h-8 text-[#7c51b0] mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-[#252532]">
-                    {uploadFileName || 'Choose solution PDF or ZIP archive'}
-                  </p>
-                  <div className="mt-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setUploadFileName(
-                          `${CURRENT_STUDENT.usnOrId}_${selectedAsgn.subjectCode}_Asgn.pdf`
-                        )
-                      }
-                      className="px-3 py-1.5 rounded-xl bg-[#E8DDF5] text-xs font-bold text-[#553b7d] hover:bg-[#dfd0f1]"
-                    >
-                      ⚡ Auto-Select "{CURRENT_STUDENT.usnOrId}_{selectedAsgn.subjectCode}_Asgn.pdf"
-                    </button>
+      {error ? (
+        <EmptyState
+          icon={<AlertCircle className="h-5 w-5" />}
+          title="Could not load assignments"
+          description={error}
+          action={<Button size="sm" onClick={() => void loadAssignments()}>Try again</Button>}
+        />
+      ) : filtered.length ? (
+        <div className="space-y-4">
+          {filtered.map((assignment) => {
+            const pastDue = isPastDue(assignment.dueDate);
+            return (
+              <Card key={assignment.id} className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill
+                      tone={assignment.priority === 'HIGH' ? 'danger' : assignment.priority === 'MEDIUM' ? 'warning' : 'success'}
+                      label={`${assignment.priority} priority`}
+                    />
+                    {isStudent && (
+                      <StatusPill
+                        tone={assignment.status === 'GRADED' ? 'success' : assignment.status === 'SUBMITTED' ? 'info' : 'neutral'}
+                        label={assignment.status}
+                      />
+                    )}
                   </div>
+                  <h2 className="text-base font-bold text-[#252532]">{assignment.title}</h2>
+                  <p className="text-xs text-neutral-600">
+                    {assignment.subjectName} ({assignment.subjectCode}) · {assignment.professor}
+                  </p>
+                  <p className="max-w-3xl whitespace-pre-line text-xs leading-relaxed text-neutral-600">
+                    {assignment.description}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500">
+                    <span>Due {displayDate(assignment.dueDate)}</span>
+                    <span>Maximum score: {assignment.maxScore}</span>
+                    {assignment.attachedFile && (
+                      <a
+                        href={assignment.attachedFile}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[#7C51B0] hover:underline"
+                      >
+                        Attachment <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  {assignment.submittedFile && (
+                    <a
+                      href={assignment.submittedFile}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C51B0] hover:underline"
+                    >
+                      View submitted file <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {assignment.score !== null && (
+                    <p className="text-xs font-semibold text-neutral-700">
+                      Score: {assignment.score} / {assignment.maxScore}
+                    </p>
+                  )}
                 </div>
+                {isStudent && (
+                  <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
+                    {pastDue ? (
+                      <>
+                        <Button variant="secondary" size="sm" disabled>
+                          Submissions closed
+                        </Button>
+                        <p className="text-xs font-semibold text-neutral-500">
+                          Due date passed — submissions are closed.
+                        </p>
+                      </>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          setUploadingFor(assignment);
+                          setSubmissionFile(null);
+                        }}
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        {assignment.submittedFile ? 'Resubmit file' : 'Submit file'}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          icon={<FileText className="h-5 w-5" />}
+          title="No assignments found"
+          description="Assignments will appear here when they are published."
+        />
+      )}
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAsgn(null)}
-                    className="px-4 py-2 rounded-xl border border-neutral-200 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!uploadFileName}
-                    className="px-5 py-2 rounded-xl bg-[#C8B4E8] text-xs font-bold text-[#252532] disabled:opacity-40"
-                  >
-                    Upload & Submit
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        )}
-      </Modal>
-
+      {uploadingFor && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+          <Card className="w-full max-w-lg space-y-4">
+            <div>
+              <h2 className="font-bold text-[#252532]">Submit {uploadingFor.title}</h2>
+              <p className="mt-1 text-xs text-neutral-500">
+                Due {displayDate(uploadingFor.dueDate)} · You can replace your file until the due date.
+              </p>
+            </div>
+            <form onSubmit={submitAssignment} className="space-y-4">
+              <UploadFileField file={submissionFile} onChange={setSubmissionFile} disabled={busy} />
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setUploadingFor(null);
+                    setSubmissionFile(null);
+                  }}
+                  disabled={busy}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" loading={busy} disabled={!submissionFile}>
+                  Upload &amp; submit
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+      <Toast
+        message={toast?.message || null}
+        tone={toast?.tone}
+        onClose={() => setToast(null)}
+      />
     </div>
   );
 };

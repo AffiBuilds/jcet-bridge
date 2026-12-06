@@ -41,11 +41,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-white border-r border-[#E8DDF5] flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 h-dvh w-72 bg-white border-r border-[#E8DDF5] flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-20 px-6 border-b border-[#E8DDF5]/70 flex items-center justify-between">
+        <div className="h-20 shrink-0 px-6 border-b border-[#E8DDF5]/70 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
               src="/jcet-official-logo.png"
@@ -100,7 +100,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-4 py-3 space-y-1.5" aria-label="Dashboard">
+        <nav className="min-h-0 flex-1 overflow-y-auto px-4 py-3 space-y-1.5" aria-label="Dashboard">
           <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
             Navigation
           </div>
@@ -135,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-[#E8DDF5]/70 bg-white space-y-2">
+        <div className="shrink-0 p-4 border-t border-[#E8DDF5]/70 bg-white space-y-2">
           <button
             type="button"
             onClick={handleLogout}

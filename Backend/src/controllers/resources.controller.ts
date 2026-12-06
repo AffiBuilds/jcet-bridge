@@ -195,7 +195,7 @@ export const createResource = async (
     });
 
     res.status(201).json({
-      message: 'Resource uploaded and published.',
+      message: 'Resource uploaded and published; queued for document ingestion.',
       resource,
     });
   } catch (error: any) {
@@ -367,7 +367,7 @@ export const createPaper = async (
     res.status(201).json({
       message:
         status === ModerationStatus.APPROVED
-          ? 'Paper uploaded and published.'
+          ? 'Paper uploaded and published; queued for document ingestion.'
           : 'Paper submitted for lecturer moderation.',
       paper,
     });

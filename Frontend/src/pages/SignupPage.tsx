@@ -12,6 +12,7 @@ interface FieldErrors {
   name?: string;
   idNumber?: string;
   email?: string;
+  staffCode?: string;
   phone?: string;
   semester?: string;
   password?: string;
@@ -27,6 +28,7 @@ export const SignupPage: React.FC = () => {
   const [idNumber, setIdNumber] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [staffCode, setStaffCode] = useState('');
   const [semester, setSemester] = useState('1');
   const [section, setSection] = useState('');
   const [password, setPassword] = useState('');
@@ -58,6 +60,9 @@ export const SignupPage: React.FC = () => {
     }
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errors.email = 'Please enter a valid college email address.';
+    }
+    if (role === 'LECTURER' && !staffCode.trim()) {
+      errors.staffCode = 'Staff access code is required for lecturer registration.';
     }
     if (role === 'STUDENT') {
       const semNum = Number(semester);
@@ -94,16 +99,19 @@ export const SignupPage: React.FC = () => {
         semester: role === 'STUDENT' ? Number(semester) : undefined,
         section: role === 'STUDENT' && section.trim() ? section.trim().toUpperCase() : undefined,
         phone: phone.trim() || undefined,
+        staffCode: role === 'LECTURER' ? staffCode.trim() : undefined,
       });
 
       if (res.token) {
         navigate('/dashboard', { replace: true });
-      } else {
+      } else if (role === 'LIBRARIAN') {
         setPendingStaff({
           idNumber: res.user.idNumber,
           role,
           message: res.message,
         });
+      } else {
+        setServerError(res.message);
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -254,6 +262,26 @@ export const SignupPage: React.FC = () => {
               <p className="mt-1 text-[11px] text-rose-600">{fieldErrors.idNumber}</p>
             )}
           </div>
+
+          {role === 'LECTURER' && (
+            <div>
+              <label htmlFor="signup-staff-code" className="block text-xs font-semibold text-neutral-700 mb-1">
+                Staff access code
+              </label>
+              <input
+                id="signup-staff-code"
+                type="password"
+                required
+                value={staffCode}
+                onChange={(e) => setStaffCode(e.target.value)}
+                autoComplete="off"
+                className="w-full px-3 py-2 rounded-xl bg-[#F8F7FB] border border-[#E8DDF5] text-sm text-[#252532] focus:outline-none focus:border-[#7C51B0]"
+              />
+              {fieldErrors.staffCode && (
+                <p className="mt-1 text-[11px] text-rose-600">{fieldErrors.staffCode}</p>
+              )}
+            </div>
+          )}
 
           <div>
             <label htmlFor="signup-email" className="block text-xs font-semibold text-neutral-700 mb-1">
