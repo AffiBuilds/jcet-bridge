@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
-  ChevronDown,
   FileText,
   Loader2,
   Plus,
@@ -171,23 +170,6 @@ export const AiAssistantView: React.FC = () => {
           aria-label="Ask AI question"
           className="flex-1 bg-transparent text-sm text-[#252532] placeholder:text-neutral-400 focus:outline-none min-w-0"
         />
-
-        <div className="relative flex items-center shrink-0">
-          <select
-            aria-label="Filter AI context by subject"
-            value={selectedSubject}
-            onChange={(e) => setSelectedSubject(e.target.value)}
-            className="appearance-none rounded-full bg-[#F8F7FB] border border-[#E8DDF5] pl-3 pr-7 py-1.5 text-xs font-semibold text-[#252532] hover:border-[#C8B4E8] focus:outline-none cursor-pointer max-w-[130px] truncate"
-          >
-            <option value="ALL">Auto (All)</option>
-            {sortedSubjects.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.code}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-neutral-500" />
-        </div>
 
         <button
           type="submit"

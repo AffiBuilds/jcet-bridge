@@ -9,7 +9,7 @@ interface ThemeToggleProps {
 
 export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   className = '',
-  showText = true,
+  showText = false,
 }) => {
   const { theme, toggleTheme } = useTheme();
 
@@ -17,7 +17,9 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
     <button
       onClick={toggleTheme}
       type="button"
-      className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold transition-all duration-200 border cursor-pointer active:scale-95 shadow-2xs select-none ${
+      className={`inline-flex items-center justify-center ${
+        showText ? 'gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2' : 'h-8 w-8 p-0'
+      } rounded-xl text-xs font-bold transition-all duration-200 border cursor-pointer active:scale-95 shadow-2xs select-none ${
         theme === 'light'
           ? 'bg-white hover:bg-[#E8DDF5]/70 text-[#252532] border-[#E8DDF5]'
           : 'bg-[#262438] hover:bg-[#342F4B] text-[#F3F1FA] border-[#38344F]'
