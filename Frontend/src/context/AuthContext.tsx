@@ -10,6 +10,7 @@ import {
   setAdminToken,
   setAuthToken,
 } from '../services/api';
+import { connectSocket, disconnectSocket } from '../services/socket';
 import type { AdminUser, ApiUser, RegisterRequest, RegisterResponse } from '../types/api';
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
@@ -66,11 +67,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .getMe()
       .then(({ user }) => {
         if (!cancelled) {
+          connectSocket(token);
           setState({ user, status: 'authenticated' });
         }
       })
       .catch((err) => {
         if (cancelled) return;
+        disconnectSocket();
         if (err instanceof ApiError && err.status === 401) {
           clearAuthToken();
         } else {
@@ -89,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearAdminToken();
     sessionStorage.removeItem(ADMIN_USER_KEY);
     setAuthToken(res.token);
+    connectSocket(res.token);
     setState({ user: res.user, status: 'authenticated' });
     return res.user;
   }, []);
@@ -100,6 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearAdminToken();
         sessionStorage.removeItem(ADMIN_USER_KEY);
         setAuthToken(res.token);
+        connectSocket(res.token);
         setState({ user: res.user, status: 'authenticated' });
       }
       return res;
@@ -116,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback(() => {
+    disconnectSocket();
     clearAuthToken();
     clearAdminToken();
     sessionStorage.removeItem(ADMIN_USER_KEY);

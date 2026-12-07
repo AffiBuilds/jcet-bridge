@@ -61,6 +61,7 @@ export interface RegisterRequest {
   section?: string;
   phone?: string;
   staffCode?: string;
+  whatsappAlertsEnabled?: boolean;
 }
 
 export interface RegisterResponse {
@@ -461,4 +462,72 @@ export interface AiChatSource {
 export interface AiChatResponse {
   answer: string;
   sources: AiChatSource[];
+}
+
+export type BookingStatus =
+  | 'BOOKED'
+  | 'COLLECTED'
+  | 'OVERDUE'
+  | 'RETURNED'
+  | 'EXPIRED'
+  | 'CANCELLED';
+
+export interface LibraryPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface LibraryBook {
+  id: string;
+  title: string;
+  author: string;
+  isbn: string;
+  category: string;
+  shelfLocation: string | null;
+  coverUrl: string | null;
+  description: string | null;
+  availableCopies: number;
+}
+
+export interface LibraryBooksResponse {
+  books: LibraryBook[];
+  pagination: LibraryPagination;
+}
+
+export interface LibraryBooking {
+  id: string;
+  status: BookingStatus;
+  pickupDeadline: string;
+  qrExpiresAt: string;
+  collectedAt: string | null;
+  dueDate: string | null;
+  returnedAt: string | null;
+  renewalCount: number;
+  createdAt: string;
+  bookCopy: {
+    id?: string;
+    accessionNumber: string;
+    book: {
+      id: string;
+      title: string;
+      author?: string;
+      coverUrl?: string | null;
+    };
+  };
+}
+
+export interface LibraryBookingsResponse {
+  bookings: LibraryBooking[];
+  pagination: LibraryPagination;
+}
+
+export interface LibraryBookingResponse {
+  booking: LibraryBooking;
+}
+
+export interface LibraryBookingQrResponse {
+  qrToken: string;
+  expiresAt: string;
 }

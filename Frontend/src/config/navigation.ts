@@ -5,6 +5,7 @@ import {
   ClipboardList,
   FileCheck2,
   LayoutDashboard,
+  Library,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -58,6 +59,12 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     to: '/dashboard/assignments',
     icon: ClipboardList,
     roles: ['STUDENT', 'LECTURER'],
+  },
+  {
+    label: 'Library',
+    to: '/dashboard/library',
+    icon: Library,
+    roles: ['STUDENT'],
   },
   {
     label: 'Upload Resource',

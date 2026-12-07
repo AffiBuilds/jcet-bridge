@@ -56,6 +56,9 @@ const SettingsView = lazy(() =>
 const AiAssistantView = lazy(() =>
   import('./pages/AiAssistantView').then((m) => ({ default: m.AiAssistantView }))
 );
+const LibraryView = lazy(() =>
+  import('./pages/LibraryView').then((m) => ({ default: m.LibraryView }))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-[#F8F7FB] dark:bg-neutral-950">
@@ -147,6 +150,14 @@ export default function App() {
                 <Route path="announcements" element={<AnnouncementsView />} />
                 <Route path="settings" element={<SettingsView />} />
                 <Route path="ai" element={<AiAssistantView />} />
+                <Route
+                  path="library"
+                  element={
+                    <RequireRole roles={['STUDENT']}>
+                      <LibraryView />
+                    </RequireRole>
+                  }
+                />
               </Route>
 
               {/* Catch-all route */}

@@ -79,7 +79,7 @@ export const LoginPage: React.FC = () => {
             <span>{errorMsg}</span>
           </div>
           <p className="pl-6 text-[11px] text-rose-700">
-            Staff accounts must be approved by an administrator before first login.
+            Lecturer accounts must be approved by an administrator before first login.
           </p>
         </div>
       )}

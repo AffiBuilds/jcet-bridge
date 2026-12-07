@@ -27,9 +27,10 @@ flowchart LR
 ### Main components
 
 - `src/app.ts` initializes Express, security headers, CORS, compression, global request limiting, response timing, Socket.IO, and `/api` routes.
-- `src/routes/` mounts authentication, administration, academics, subjects, resources, papers, assignments, moderation, announcements, calendar, health, and AI routes.
+- `src/routes/` mounts authentication, administration, academics, subjects, resources, papers, assignments, moderation, announcements, library, calendar, health, and AI routes.
 - `src/controllers/` validates requests and coordinates API behavior.
-- `src/services/` contains marks, storage, calendar, WhatsApp, embeddings, text extraction, chunking, and RAG logic.
+- `src/services/` contains marks, storage, calendar, WhatsApp Cloud API & templates, reminder scheduling/dispatching, library booking & date logic, embeddings, text extraction, chunking, and RAG logic.
+- `src/jobs/` runs the in-process `library.worker.ts` interval for expiring uncollected bookings, marking overdue loans, and dispatching due WhatsApp reminders.
 - `src/config/` loads and validates environment values, creates the Prisma client, and configures Socket.IO.
 - `scripts/` contains CLI workflows for administrator provisioning, file import, and document ingestion.
 
@@ -38,8 +39,8 @@ flowchart LR
 Normal user tokens use the `user` audience and are required for user-facing API routes. The normal user roles are `STUDENT`, `LECTURER`, and `LIBRARIAN`. Administrator login is separate, uses `ADMIN_JWT_SECRET` and the `admin` audience, and is verified by `requireAdmin`; an admin token is not accepted by normal user routes.
 
 - Students are approved during registration.
-- Lecturer registration requires the configured staff signup code and is approved during registration.
-- Librarian registrations remain pending until an administrator approves them.
+- Lecturer registration requires the configured staff signup code and awaits administrator approval.
+- Librarian registration requires the configured librarian signup code (`LIBRARIAN_SIGNUP_CODE`) and is approved immediately upon registration.
 - Admins can list, approve, or reject pending accounts through `/api/admin/users/*`.
 - Lecturers can create resources, assignments, and announcements, and moderate pending papers/resources.
 - Students can submit assignment files and upload papers, which remain pending until lecturer moderation.
@@ -68,6 +69,7 @@ All paths below are under `/api`.
 | `GET` | `/moderation/pending` | Lecturer token | List pending resources and papers |
 | `POST` | `/moderation/:kind/:id/approve`, `/moderation/:kind/:id/reject` | Lecturer token | Moderate resource or paper |
 | `GET` | `/calendar/sync-link`, `/calendar/export-ics` | User token | Calendar URL and ICS export |
+| `GET`, `POST`, `PATCH` | `/library/*` | Student / Librarian | Library catalog, QR bookings, scan, collect, return, renew, settings |
 | `POST` | `/ai/chat` | User token | Gemini RAG question answering |
 
 General API requests use a configured `express-rate-limit` cap; authentication has a separate higher-burst limiter. AI chat additionally limits each user to 10 requests/minute and `GEMINI_DAILY_REQUEST_LIMIT` requests per rolling 24-hour window. The AI rate limiters use process-local memory stores: counters are not shared across instances and reset when a process restarts.

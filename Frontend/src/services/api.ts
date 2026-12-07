@@ -13,6 +13,10 @@ import type {
   ApproveUserResponse,
   AttendanceResponse,
   IaScoresResponse,
+  LibraryBookingQrResponse,
+  LibraryBookingResponse,
+  LibraryBookingsResponse,
+  LibraryBooksResponse,
   LoginRequest,
   LoginResponse,
   MeResponse,
@@ -303,6 +307,64 @@ export const aiApi = {
     request<AiChatResponse>(
       '/ai/chat',
       { method: 'POST', body: JSON.stringify(payload) },
+      'user'
+    ),
+};
+
+export const libraryApi = {
+  getBooks: (params?: {
+    search?: string;
+    category?: string;
+    availableOnly?: boolean;
+    page?: number;
+    limit?: number;
+  }): Promise<LibraryBooksResponse> => {
+    const query = new URLSearchParams();
+    if (params?.search?.trim()) query.set('search', params.search.trim());
+    if (params?.category && params.category !== 'All') query.set('category', params.category);
+    if (params?.availableOnly) query.set('availableOnly', 'true');
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return request<LibraryBooksResponse>(
+      `/library/books${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      'user'
+    );
+  },
+  createBooking: (bookId: string): Promise<LibraryBookingResponse> =>
+    request<LibraryBookingResponse>(
+      '/library/bookings',
+      { method: 'POST', body: JSON.stringify({ bookId }) },
+      'user'
+    ),
+  getMyBookings: (params?: { page?: number; limit?: number }): Promise<LibraryBookingsResponse> => {
+    const query = new URLSearchParams();
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return request<LibraryBookingsResponse>(
+      `/library/bookings/mine${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      'user'
+    );
+  },
+  getBookingQr: (bookingId: string): Promise<LibraryBookingQrResponse> =>
+    request<LibraryBookingQrResponse>(
+      `/library/bookings/${encodeURIComponent(bookingId)}/qr`,
+      { method: 'GET' },
+      'user'
+    ),
+  cancelBooking: (bookingId: string): Promise<LibraryBookingResponse> =>
+    request<LibraryBookingResponse>(
+      `/library/bookings/${encodeURIComponent(bookingId)}/cancel`,
+      { method: 'POST' },
+      'user'
+    ),
+  renewBooking: (bookingId: string): Promise<LibraryBookingResponse> =>
+    request<LibraryBookingResponse>(
+      `/library/bookings/${encodeURIComponent(bookingId)}/renew`,
+      { method: 'POST' },
       'user'
     ),
 };

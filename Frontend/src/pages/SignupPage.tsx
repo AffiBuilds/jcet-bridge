@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Clock, Eye, EyeOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { AuthShell } from '../components/auth/AuthShell';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../services/api';
@@ -15,6 +15,7 @@ interface FieldErrors {
   staffCode?: string;
   phone?: string;
   semester?: string;
+  whatsappConsent?: string;
   password?: string;
   confirmPassword?: string;
 }
@@ -33,16 +34,12 @@ export const SignupPage: React.FC = () => {
   const [section, setSection] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [whatsappConsent, setWhatsappConsent] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [pendingStaff, setPendingStaff] = useState<{
-    idNumber: string;
-    role: RegisterableRole;
-    message: string;
-  } | null>(null);
 
   const validateClient = (): boolean => {
     const errors: FieldErrors = {};
@@ -61,8 +58,11 @@ export const SignupPage: React.FC = () => {
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errors.email = 'Please enter a valid college email address.';
     }
-    if (role === 'LECTURER' && !staffCode.trim()) {
-      errors.staffCode = 'Staff access code is required for lecturer registration.';
+    if ((role === 'LECTURER' || role === 'LIBRARIAN') && !staffCode.trim()) {
+      errors.staffCode = 'Staff access code is required.';
+    }
+    if (role !== 'LIBRARIAN' && !whatsappConsent) {
+      errors.whatsappConsent = 'Please confirm WhatsApp alerts consent to continue.';
     }
     if (role === 'STUDENT') {
       const semNum = Number(semester);
@@ -99,17 +99,12 @@ export const SignupPage: React.FC = () => {
         semester: role === 'STUDENT' ? Number(semester) : undefined,
         section: role === 'STUDENT' && section.trim() ? section.trim().toUpperCase() : undefined,
         phone: phone.trim() || undefined,
-        staffCode: role === 'LECTURER' ? staffCode.trim() : undefined,
+        staffCode: role === 'LECTURER' || role === 'LIBRARIAN' ? staffCode.trim() : undefined,
+        whatsappAlertsEnabled: role === 'LIBRARIAN' ? undefined : whatsappConsent,
       });
 
       if (res.token) {
         navigate('/dashboard', { replace: true });
-      } else if (role === 'LIBRARIAN') {
-        setPendingStaff({
-          idNumber: res.user.idNumber,
-          role,
-          message: res.message,
-        });
       } else {
         setServerError(res.message);
       }
@@ -127,40 +122,6 @@ export const SignupPage: React.FC = () => {
       setIsLoading(false);
     }
   };
-
-  if (pendingStaff) {
-    return (
-      <AuthShell
-        title="Pending approval"
-        subtitle="Your staff account has been created"
-        footerPrompt="Already approved?"
-        footerActionLabel="Log in"
-        footerActionTo="/login"
-      >
-        <div className="rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] p-6 space-y-4">
-          <div className="w-11 h-11 rounded-xl bg-[#E8DDF5] text-[#5D3A8E] flex items-center justify-center">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="text-base font-bold text-[#252532]">
-              Administrator approval required
-            </h2>
-            <p className="text-xs text-neutral-600 leading-relaxed">
-              {pendingStaff.message} Your {pendingStaff.role.toLowerCase()} ID (
-              <span className="font-mono font-semibold text-[#252532]">{pendingStaff.idNumber}</span>
-              ) cannot sign in until an administrator approves your account.
-            </p>
-          </div>
-          <Link
-            to="/login"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#7C51B0] hover:bg-[#6A429A] text-white text-xs font-semibold transition-colors"
-          >
-            Go to login
-          </Link>
-        </div>
-      </AuthShell>
-    );
-  }
 
   return (
     <AuthShell
@@ -263,7 +224,7 @@ export const SignupPage: React.FC = () => {
             )}
           </div>
 
-          {role === 'LECTURER' && (
+          {(role === 'LECTURER' || role === 'LIBRARIAN') && (
             <div>
               <label htmlFor="signup-staff-code" className="block text-xs font-semibold text-neutral-700 mb-1">
                 Staff access code
@@ -409,6 +370,27 @@ export const SignupPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        {(role === 'STUDENT' || role === 'LECTURER') && (
+          <div>
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                id="signup-whatsapp-consent"
+                type="checkbox"
+                checked={whatsappConsent}
+                onChange={(e) => setWhatsappConsent(e.target.checked)}
+                required
+                className="mt-0.5 h-4 w-4 rounded border-[#C8B4E8] text-[#7C51B0] focus:ring-[#7C51B0]"
+              />
+              <span className="text-xs text-neutral-700 leading-relaxed">
+                Send me library and academic alerts on WhatsApp
+              </span>
+            </label>
+            {fieldErrors.whatsappConsent && (
+              <p className="mt-1 text-[11px] text-rose-600">{fieldErrors.whatsappConsent}</p>
+            )}
+          </div>
+        )}
 
         <button
           type="submit"

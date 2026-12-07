@@ -4,7 +4,7 @@
 
 **Scope:** `Backend/prisma/schema.prisma`, PostgreSQL migrations, idempotent seed script, identity/admin security, marks calculator, and the current `DocumentChunk` RAG usage.
 
-**Last recorded TypeScript & test status:** `npx tsc --noEmit` passed and `npm test` passed (**24 tests across 7 Vitest files**).
+**Last recorded TypeScript & test status:** `npx tsc --noEmit` passed and `npm test` passed (**50 tests across 12 Vitest files**).
 
 ---
 
@@ -75,4 +75,4 @@ Removed legacy enums/models: `Scheme`, `Trend`, `ReminderChannel`, `IaPaper`, `I
 - **TypeScript Config (`Backend/tsconfig.json`, `Backend/tsconfig.build.json`)**:
   - `npx tsc --noEmit` checks `src/**/*`, `prisma/**/*.ts`, and `scripts/**/*.ts`; `npm run build` (`tsc -p tsconfig.build.json`) emits only `src/**/*`.
 - **Last recorded full validation**:
-  - `npx tsc --noEmit` passed; `npm test` passed with 24 tests across 7 files. Re-run these commands after code changes to verify the current checkout.
+  - `npx tsc --noEmit` passed; `npm test` passed with 50 tests across 12 files. Re-run these commands after code changes to verify the current checkout.

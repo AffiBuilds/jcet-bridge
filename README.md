@@ -5,19 +5,19 @@ JCET-Bridge is a web portal for academic resources, assignment workflows, attend
 ## What is implemented
 
 - **Authentication and roles:** Student, lecturer, librarian, and isolated administrator sessions.
-- **Student workflows:** View attendance and IA scores, browse resources and papers, submit assignments, use announcements, and ask questions against approved documents.
+- **Student workflows:** View attendance and IA scores, browse/preview/download resources and papers, submit assignments, reserve library books with pickup QR codes and live Socket.IO status updates, use announcements, and ask questions against approved documents.
 - **Lecturer workflows:** Create assignments and announcements, upload resources and papers, and moderate student-uploaded papers.
-- **Administrator workflows:** Approve/reject pending accounts and provision an administrator through the backend CLI.
+- **Librarian workflows:** Register immediately using the librarian access code; backend APIs support QR scanning, book collection/return, inventory, and library settings (dedicated librarian desk frontend UI is planned next).
+- **Administrator workflows:** Approve/reject pending lecturer accounts and provision an administrator through the backend CLI.
 - **Document ingestion:** A separate script extracts PDF text, chunks it, and stores normalized 768-dimensional Gemini embeddings for approved resources and papers.
 - **Gemini RAG chat:** Retrieves approved document chunks by cosine similarity, returns source metadata, and does not call Gemini when no chunks meet the configured threshold.
-- **Other backend integrations:** Cloudinary file storage, Socket.IO server events, and calendar link/ICS endpoints. External services require configuration.
-
-The database schema also defines library booking models, but there are currently no library API routes or frontend library screens. The frontend does not currently consume the backend Socket.IO events.
+- **Library & WhatsApp notifications:** Background worker (`library.worker.ts`) expires uncollected bookings, marks overdue loans, and dispatches Meta WhatsApp Cloud API template reminders via `ReminderLog` (pending Meta template approval for library templates).
+- **Other backend integrations:** Cloudinary file storage, Socket.IO real-time client/server events, and calendar link/ICS endpoints. External services require configuration.
 
 ## Web workflow
 
 1. A visitor opens the landing page and can sign in or register at `/login` or `/signup`.
-2. Students are approved at registration. Lecturer registration requires the staff signup code; librarian accounts require administrator approval. Administrators sign in separately at `/admin/login`.
+2. Students are approved at registration. Lecturer registration requires the staff signup code and administrator approval; librarian registration requires the librarian signup code and logs in immediately. Administrators sign in separately at `/admin/login`.
 3. Signed-in users enter `/dashboard`. The sidebar exposes role-appropriate academic pages.
 4. Lecturers upload resources, create assignments/announcements, and review pending papers. Student paper uploads remain pending until lecturer moderation.
 5. Approved documents are queued by their approved status and missing chunks. Run `npm run ingest:documents` manually from `Backend/` to process them; request handlers do not call Gemini for ingestion.
@@ -57,7 +57,8 @@ flowchart LR
 | `/admin` | Admin | Pending user approvals |
 | `/dashboard` | Signed-in user | Academic overview |
 | `/dashboard/track-record` | Student | Attendance and IA scores |
-| `/dashboard/resources` | Signed-in user | Browse approved resources |
+| `/dashboard/library` | Student | Browse books, reserve copies, pickup QR codes, and renewals |
+| `/dashboard/resources` | Signed-in user | Browse, preview, and download approved resources |
 | `/dashboard/papers` | Signed-in user | Browse and upload papers |
 | `/dashboard/assignments` | Student or lecturer | View assignments, create (lecturer), submit (student) |
 | `/dashboard/resources/upload` | Lecturer | Upload and publish a resource |
@@ -88,6 +89,7 @@ All endpoints are mounted under `/api`. Except for health, registration, login, 
 | `GET` | `/moderation/pending` | Lecturer: pending resources and papers |
 | `POST` | `/moderation/:kind/:id/approve`, `/moderation/:kind/:id/reject` | Lecturer: review resource/paper |
 | `GET` | `/calendar/sync-link`, `/calendar/export-ics` | Signed-in calendar utilities |
+| `GET`, `POST` | `/library/books`, `/library/bookings`, `/library/bookings/:id/*` | Student catalog, booking, QR, cancel, renew; librarian scan/collect/return/manage |
 | `POST` | `/ai/chat` | Signed-in Gemini RAG chat |
 
 ### AI chat example
