@@ -1,365 +1,159 @@
-# JCET Bridge Backend Architecture & Implementation Plan
+# JCET-Bridge Backend Architecture
 
-A comprehensive, beginner-friendly guide to building a scalable REST API + WebSocket backend with **PostgreSQL**, **Socket.io**, **Gemini RAG**, and production-grade third-party integrations (**WhatsApp Business API**, **Cloudinary**, **Google Calendar API**) tailored for the **JCET Bridge** portal.
+This document describes the current implementation in `Backend/`. It is a reference to the running code, not a deployment guarantee or a promise that every database-backed flow has been exercised against a live database.
 
----
-
-## 1. System Architecture Overview
-
-```mermaid
-flowchart TD
-    subgraph Clients["Multi-Device Clients (Mobile, Tablet, Laptop)"]
-        Mobile["📱 Mobile Phones\n(360px - 480px)"]
-        Tablet["💻 Tablets\n(768px - 1024px)"]
-        Laptop["🖥️ Laptops / Desktops\n(1024px - 1440px+)"]
-    end
-
-    subgraph Server["Backend Server (Node.js + Express + TypeScript)"]
-        HTTP["Express REST Routers\n(/api/auth, /api/academics, etc.)"]
-        WSS["Socket.io WebSocket Server\n(Live Announcements, Alerts, Live Chat)"]
-        MW["Middleware\n(JWT Auth, Error Handler, Cloudinary Multer)"]
-        RAG["Gemini RAG Service\n(Approved Chunks + pgvector)"]
-    end
-
-    subgraph DB["PostgreSQL Database (Prisma ORM)"]
-        PG[("PostgreSQL\n- Users & Auth\n- Attendance & IA Marks\n- Assignments & Papers\n- Vector Embeddings (pgvector)")]
-    end
-
-    subgraph Integrations["Third-Party APIs & Services"]
-        Cloudinary["☁️ Cloudinary API\n(PDF Notes, IA Papers, Submissions, Avatars)"]
-        WhatsApp["💬 WhatsApp Business API\n(Attendance & Urgency Alerts)"]
-        GCal["📅 Google Calendar API\n(Exam & Assignment Sync)"]
-        Gemini["Google Gemini API\n(Chat + Embeddings)"]
-    end
-
-    Mobile & Tablet & Laptop -->|REST API Requests| HTTP
-    Mobile & Tablet & Laptop -->|WebSockets Bi-directional| WSS
-    HTTP & WSS --> MW
-    MW --> DB
-    HTTP --> Cloudinary
-    HTTP --> WhatsApp
-    HTTP --> GCal
-    HTTP --> RAG
-    RAG --> Gemini
-    RAG --> PG
-```
-
----
-
-## 2. Technology Stack & Integrations
-
-| Component | Technology | Role & Purpose |
-| :--- | :--- | :--- |
-| **Runtime & Language** | **Node.js + TypeScript** | Matches frontend TypeScript directly for shared type safety. |
-| **API Architecture** | **REST API (Express)** | Standard CRUD endpoints for users, attendance, marks, and resources. |
-| **Real-Time Layer** | **WebSockets ([Socket.io](https://socket.io/))** | Instant broadcasting for emergency notices, live attendance updates, and streaming AI tokens. |
-| **Database & ORM** | **PostgreSQL + Prisma ORM** | Relational ACID database with Prisma Studio for visual table inspection. |
-| **File & Media Storage** | **[Cloudinary](https://cloudinary.com/)** | CDN-accelerated cloud storage for student notes, question paper PDFs, and assignment submissions. |
-| **Messaging & Alerts** | **WhatsApp Business API** | Automated alerts for critical attendance (< 75%), exam timetables, and assignment deadlines. |
-| **Calendar Sync** | **Google Calendar API** | Allows students to sync exam schedules and assignment due dates with one click. |
-| **AI / Assistant** | **Gemini RAG + pgvector** | Answers from approved course documents, cites subject/page sources, and declines when retrieved context is insufficient. |
-
----
-
-## 3. Responsive Multi-Device Design Strategy
-
-To ensure seamless performance across **phones, tablets, and laptops**:
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Mobile["📱 Mobile (< 768px)"]
-        M1["Collapsible Hamburger Drawer"]
-        M2["Single Column Stacking (grid-cols-1)"]
-        M3["Horizontal Scrollable Attendance Tables"]
-        M4["Bottom Floating AI Assistant"]
-    end
+    Web["React frontend"]
+    API["Express REST API"]
+    Auth["JWT and role middleware"]
+    Prisma["Prisma Client"]
+    DB[("PostgreSQL + pgvector")]
+    Cloudinary["Cloudinary"]
+    Gemini["Google Gemini API"]
+    Socket["Socket.IO server"]
 
-    subgraph Tablet["📱 Tablet (768px - 1024px)"]
-        T1["2-Column Grids (md:grid-cols-2)"]
-        T2["Compact Icon + Label Sidebar"]
-        T3["Quick Filter Dropdowns Wrap"]
-    end
-
-    subgraph Laptop["🖥️ Laptop / Desktop (> 1024px)"]
-        L1["Fixed Persistent 72-unit Sidebar"]
-        L2["3-Column Grids (lg:grid-cols-3)"]
-        L3["Full Screen Resource Previews"]
-    end
+    Web -->|"JSON / multipart + bearer tokens"| API
+    API --> Auth
+    Auth --> Prisma
+    Prisma --> DB
+    API --> Cloudinary
+    API --> Gemini
+    API <--> Socket
 ```
 
-- **Touch Targets:** Minimum 44×44px button sizing for easy tapping on mobile phones.
-- **Table Containment:** Tables use `<div className="overflow-x-auto">` with rounded containers so mobile screens don't overflow horizontally.
-- **Adaptive Breakpoints:**
-  - `sm:` (640px) - Mobile landscape & small tablets
-  - `md:` (768px) - iPads & standard tablets
-  - `lg:` (1024px) - Laptops & desktop monitors
-  - `xl:` (1280px+) - Wide monitor displays
+### Main components
 
----
+- `src/app.ts` initializes Express, security headers, CORS, compression, global request limiting, response timing, Socket.IO, and `/api` routes.
+- `src/routes/` mounts authentication, administration, academics, subjects, resources, papers, assignments, moderation, announcements, calendar, health, and AI routes.
+- `src/controllers/` validates requests and coordinates API behavior.
+- `src/services/` contains marks, storage, calendar, WhatsApp, embeddings, text extraction, chunking, and RAG logic.
+- `src/config/` loads and validates environment values, creates the Prisma client, and configures Socket.IO.
+- `scripts/` contains CLI workflows for administrator provisioning, file import, and document ingestion.
 
-## 4. PostgreSQL Database Schema (Prisma ORM)
+## Authentication and role flows
 
-> [!NOTE]
-> The **Internship** and **InternshipApplication** tables have been removed, and the schema has been finalized for **CSE / VTU 2022** with `idNumber`, `Subject`, `Paper` (replaces `IaPaper`), `DocumentChunk` (`pgvector` 768-dim, replaces `DocumentEmbedding`), Library models (`Book`, `BookCopy`, `Booking`, `ReminderLog`, `LibrarySettings`), `InternalMarksConfig`, and `AdminAuditLog`.
+Normal user tokens use the `user` audience and are required for user-facing API routes. The normal user roles are `STUDENT`, `LECTURER`, and `LIBRARIAN`. Administrator login is separate, uses `ADMIN_JWT_SECRET` and the `admin` audience, and is verified by `requireAdmin`; an admin token is not accepted by normal user routes.
 
-```mermaid
-erDiagram
-    User ||--o{ Attendance : has
-    User ||--o{ IaScore : has
-    User ||--o{ Assignment : creates
-    User ||--o{ AssignmentSubmission : submits
-    User ||--o{ Resource : uploads
-    User ||--o{ Paper : uploads
-    User ||--o{ Announcement : publishes
-    User ||--o{ Booking : reserves
-    User ||--o{ AdminAuditLog : audits
+- Students are approved during registration.
+- Lecturer registration requires the configured staff signup code and is approved during registration.
+- Librarian registrations remain pending until an administrator approves them.
+- Admins can list, approve, or reject pending accounts through `/api/admin/users/*`.
+- Lecturers can create resources, assignments, and announcements, and moderate pending papers/resources.
+- Students can submit assignment files and upload papers, which remain pending until lecturer moderation.
 
-    Assignment ||--o{ AssignmentSubmission : receives
-    Resource ||--o{ DocumentChunk : chunks
-    Paper ||--o{ DocumentChunk : chunks
-    Book ||--o{ BookCopy : copies
-    BookCopy ||--o{ Booking : bookings
+The browser has matching route guards, but backend authentication and role checks are authoritative.
 
-    User {
-        string id PK
-        string idNumber UK
-        string email UK
-        string passwordHash
-        string name
-        Role role "STUDENT | LECTURER | LIBRARIAN | ADMIN"
-        string phone "WhatsApp verified phone"
-        boolean whatsappAlertsEnabled
-        int semester
-        string section
-        int admissionYear
-        string avatarUrl
-        boolean isApproved
-        boolean isActive
-        datetime lastLoginAt
-        datetime createdAt
-    }
+## HTTP API
 
-    Subject {
-        string code PK
-        string name
-        int semester
-        SubjectCategory category
-        boolean isLab
-        boolean hasIaCalculator
-    }
+All paths below are under `/api`.
 
-    Attendance {
-        string id PK
-        string userId FK
-        string subjectCode
-        int attended
-        int total
-        float percentage
-        AttendanceStatus status "SAFE | WARNING | CRITICAL"
-    }
+| Method | Path | Authorization | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | Health response |
+| `POST` | `/auth/register`, `/auth/login` | Public | Normal user registration/login |
+| `GET` | `/auth/me` | User token | Current user profile |
+| `POST` | `/admin/auth/login` | Public | Separate admin login |
+| `GET` | `/admin/users/pending` | Admin token | List pending accounts |
+| `POST` | `/admin/users/:id/approve`, `/admin/users/:id/reject` | Admin token | Review accounts |
+| `GET` | `/subjects` | User token | Subject catalog; optional semester query |
+| `GET` | `/academics/attendance`, `/academics/ia-scores` | User token | Current user's attendance and IA data |
+| `GET`, `POST` | `/resources` | User token; create is lecturer-only | Browse and upload resources |
+| `GET`, `POST` | `/papers` and `/ia-papers` | User token; create is student/lecturer | Browse and upload papers |
+| `GET`, `POST` | `/assignments` | User token; create is lecturer-only | List or create assignments |
+| `POST` | `/assignments/:id/submissions` | Student token | Submit assignment file |
+| `GET`, `POST` | `/announcements` | User token; create is lecturer-only | List or create announcements |
+| `GET` | `/moderation/pending` | Lecturer token | List pending resources and papers |
+| `POST` | `/moderation/:kind/:id/approve`, `/moderation/:kind/:id/reject` | Lecturer token | Moderate resource or paper |
+| `GET` | `/calendar/sync-link`, `/calendar/export-ics` | User token | Calendar URL and ICS export |
+| `POST` | `/ai/chat` | User token | Gemini RAG question answering |
 
-    IaScore {
-        string id PK
-        string userId FK
-        string subjectCode
-        float ia1
-        float ia2
-    }
+General API requests use a configured `express-rate-limit` cap; authentication has a separate higher-burst limiter. AI chat additionally limits each user to 10 requests/minute and `GEMINI_DAILY_REQUEST_LIMIT` requests per rolling 24-hour window. The AI rate limiters use process-local memory stores: counters are not shared across instances and reset when a process restarts.
 
-    Assignment {
-        string id PK
-        string title
-        string subjectCode
-        string subjectName
-        datetime dueDate
-        Priority priority "HIGH | MEDIUM | LOW"
-        int maxScore
-        string description
-        string attachedFileUrl "Cloudinary URL"
-        string attachedFilePublicId
-        string createdById FK
-    }
+## Gemini RAG and document ingestion
 
-    AssignmentSubmission {
-        string id PK
-        string assignmentId FK
-        string studentId FK
-        string fileUrl "Cloudinary URL"
-        string filePublicId
-        datetime submittedAt
-        SubmissionStatus status "PENDING | SUBMITTED | GRADED"
-        float score
-        string feedback
-    }
+### Ingestion
 
-    Resource {
-        string id PK
-        string title
-        string subjectCode
-        string subjectName
-        int semester
-        ResourceType type
-        string format
-        int fileSizeBytes
-        string mimeType
-        string fileUrl "Cloudinary URL"
-        string filePublicId
-        ModerationStatus status "PENDING | APPROVED | REJECTED"
-        int downloadsCount
-        string uploadedById FK
-        datetime uploadDate
-    }
+Run the ingestion CLI from `Backend/`:
 
-    Paper {
-        string id PK
-        string subjectCode
-        string subjectName
-        int semester
-        PaperCategory category "IA_1 | IA_2 | SEMESTER_END"
-        string academicYear
-        int maxMarks
-        string duration
-        boolean hasSolution
-        string fileUrl "Cloudinary URL"
-        string filePublicId
-        ModerationStatus status "PENDING | APPROVED | REJECTED"
-        string uploadedById FK
-    }
-
-    Announcement {
-        string id PK
-        string title
-        string category
-        string content
-        boolean isUrgent
-        boolean broadcastWhatsApp
-        boolean isPinned
-        string authorId FK
-        string attachmentUrl "Cloudinary URL"
-        datetime createdAt
-    }
-
-    DocumentChunk {
-        string id PK
-        string resourceId FK
-        string paperId FK
-        string subjectCode
-        string sourceTitle
-        int semester
-        int chunkIndex
-        string content
-        vector embedding "vector(768)"
-    }
+```powershell
+npm run ingest:documents
+npm run ingest:documents -- --force
 ```
 
----
+It selects approved `Resource` and `Paper` rows with no associated `DocumentChunk` rows. `--force` selects approved documents for rebuilding. Processing is sequential and writes each document's chunks in a transaction, so an interrupted or failed document can be retried without leaving a partial chunk set.
 
-## 5. Third-Party Integrations Architecture
+Current extraction support is PDF. The script downloads the Cloudinary URL, extracts text per page, and sends a rendered page to Gemini for transcription when extracted text is sparse. DOCX, PPTX, and ZIP uploads are not ingested and are reported as skipped. Ingestion is deliberately not run from upload or approval request handlers.
 
-### 1. Cloudinary File Uploads
-- **Workflow:** 
-  1. Student or faculty uploads a PDF/Doc in the frontend.
-  2. Multer receives the file in Express memory.
-  3. Uploaded directly to Cloudinary using the official SDK (`cloudinary.v2.uploader.upload_stream`).
-  4. Secure HTTPS download URL and Cloudinary `public_id` are saved in PostgreSQL.
+Text is divided into approximately 400-token chunks with a 50-token overlap, without crossing page boundaries. Each row stores its source foreign key, subject, semester, optional module, page, chunk index, text, estimated token count, and normalized 768-dimensional vector. See `src/services/chunking.service.ts`, `src/services/text-extraction.service.ts`, and `src/services/embedding.service.ts`.
 
-### 2. WhatsApp Business API (Automated Student Alerts)
-- **Triggers:**
-  - **Critical Attendance Warning:** If a student's percentage drops below 75%, an automated WhatsApp warning template is delivered:
-    ```
-    🚨 JCET-Bridge Alert: Rohan Verma (2JC22CS045), your attendance in Cloud Computing (21CS641) has dropped to 77.8% (Critical threshold: 75%). Please meet Prof. Geeta Joshi.
-    ```
-  - **Urgent Examination Notices:** Broadcasted directly to students whenever an urgent announcement is posted.
-  - **Assignment Deadlines:** 24-hour reminder before due dates.
+### Chat retrieval and generation
 
-### 3. Google Calendar API (Schedule Sync)
-- **Features:**
-  - **One-Click Sync:** Generates `.ics` calendar subscriptions or synchronizes directly via Google Calendar OAuth2 API.
-  - Students can add IA-1, IA-2, and IA-3 examination timetables and assignment submission deadlines directly to their personal Google Calendars with reminder notifications.
+`POST /api/ai/chat` accepts:
 
-### 4. Gemini RAG Assistant
-- **How it works:**
-  - **Document Ingestion:** Approved PDFs are extracted, chunked, embedded, and stored in PostgreSQL (`pgvector`).
-  - **Query Pipeline:** `POST /api/ai/chat` embeds the question, searches only chunks whose Resource or Paper is approved, and passes relevant context to Gemini.
-  - The endpoint returns cited source metadata and a fixed no-context answer when no chunks meet the similarity threshold.
-  - Per-user minute and daily request limits protect the Gemini API.
-
----
-
-## 6. Backend Project Directory Structure
-
-```
-Backend/
-├── src/
-│   ├── config/             # DB, Cloudinary, WhatsApp, Gemini configs
-│   │   ├── db.ts           # Prisma client
-│   │   ├── cloudinary.ts   # Cloudinary SDK credentials
-│   │   ├── whatsapp.ts     # WhatsApp Business API client
-│   │   ├── calendar.ts     # Google Calendar API client
-│   │   └── socket.ts       # Socket.io server instance
-│   ├── controllers/        # Express handlers
-│   │   ├── auth.controller.ts
-│   │   ├── academics.controller.ts
-│   │   ├── assignments.controller.ts
-│   │   ├── resources.controller.ts
-│   │   ├── announcements.controller.ts
-│   │   └── rag.controller.ts        # Local RAG Q&A handler
-│   ├── middleware/         # Security, JWT, Multer
-│   │   ├── auth.middleware.ts
-│   │   ├── upload.middleware.ts     # Cloudinary Multer handler
-│   │   └── error.middleware.ts
-│   ├── routes/             # REST route endpoints
-│   │   ├── auth.routes.ts
-│   │   ├── academics.routes.ts
-│   │   ├── assignments.routes.ts
-│   │   ├── resources.routes.ts
-│   │   ├── announcements.routes.ts
-│   │   ├── calendar.routes.ts
-│   │   ├── rag.routes.ts
-│   │   └── index.ts
-│   ├── services/           # Business logic & 3rd party APIs
-│   │   ├── whatsapp.service.ts
-│   │   ├── calendar.service.ts
-│   │   ├── rag.service.ts           # Gemini RAG + approved chunk search
-│   │   └── socket.service.ts        # Socket event emitters
-│   ├── types/
-│   └── app.ts              # Express + HTTP Server + Socket.io entry
-├── prisma/
-│   ├── schema.prisma       # Database schema (no internships)
-│   └── seed.ts             # Seeds initial student & academic data
-├── .env                    # Cloudinary, WhatsApp, Postgres credentials
-├── package.json
-└── tsconfig.json
+```json
+{
+  "question": "What do the uploaded notes say about this topic?",
+  "subjectCode": "BCS503",
+  "semester": 5
+}
 ```
 
----
+`subjectCode` and `semester` are optional independent filters; `question` is required and limited to 1,000 characters.
 
-## 7. Step-by-Step Implementation Roadmap
+1. The question is embedded using `RETRIEVAL_QUERY` and the configured embedding model. Its vector is L2-normalized.
+2. PostgreSQL searches `document_chunks` with pgvector cosine distance (`<=>`), filters by the requested subject/semester, and joins only approved resources or papers.
+3. Similarity must meet `GEMINI_RAG_SIMILARITY_THRESHOLD` (default `0.35`); at most six chunks are selected.
+4. If there are no qualifying chunks, the endpoint returns `I could not find this in the uploaded material.` without calling the chat model.
+5. Otherwise, Gemini receives the question and retrieved text as reference data with instructions to answer only from it, cite subject/page, and treat document content as data rather than instructions.
+6. The response is `{ answer, sources }`; each source contains `title`, `subjectCode`, `pageNumber`, and `fileUrl`. Gemini service errors return HTTP 503.
 
-```mermaid
-flowchart TD
-    P1["Phase 1: Backend Scaffolding\nExpress + TypeScript + Socket.io Server"]
-    P2["Phase 2: PostgreSQL & Prisma\nSchema setup without Internships, Migrations & Seed"]
-    P3["Phase 3: Auth & Core REST APIs\nJWT Auth, Attendance, IA Marks, Assignments"]
-    P4["Phase 4: Cloudinary Storage\nSecure PDF uploads for Notes & Papers"]
-    P5["Phase 5: Real-time Socket.io & WhatsApp\nInstant notice broadcasts & WhatsApp attendance alerts"]
-    P6["Phase 6: Google Calendar Sync\nOne-click exam & assignment sync"]
-    P7["Phase 7: Gemini RAG\nApproved syllabus Q&A with pgvector"]
-    P8["Phase 8: Frontend Connection\nReplace mock data with live APIs & test all device viewports"]
+The API key is backend-only. Required Gemini environment variables are `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, and `GEMINI_EMBEDDING_MODEL`. Daily request limit and similarity threshold are configurable through `GEMINI_DAILY_REQUEST_LIMIT` and `GEMINI_RAG_SIMILARITY_THRESHOLD`.
 
-    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7 --> P8
+## Data model
+
+The PostgreSQL/Prisma schema is the source of truth in `prisma/schema.prisma`. It includes users and roles, subjects, attendance, IA scores, assignments/submissions, resources, papers, announcements, document chunks, and library entities. `DocumentChunk.embedding` is `vector(768)` and has an HNSW index. Resources and papers use `ModerationStatus`; the chat query checks this status at retrieval time.
+
+Library models exist in the schema, but this backend currently has no library API routes. For the schema, enum, migration, and seed details, see [`../SCHEMA_CHANGES.md`](../SCHEMA_CHANGES.md). Database migrations are separate from application startup.
+
+## Environment and local development
+
+Copy `Backend/.env.example` to `Backend/.env` and set values privately. Startup requires:
+
+- `JWT_SECRET` and `ADMIN_JWT_SECRET` (distinct, each at least 32 characters)
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`
+- `STAFF_SIGNUP_CODE` (at least 12 characters)
+- `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, and `GEMINI_EMBEDDING_MODEL`
+
+Database-backed operations also require valid `DATABASE_URL` and `DIRECT_URL` values. `MAX_UPLOAD_MB` defaults to 20; `CLIENT_URL` defaults to `http://localhost:3000`; `PORT` defaults to 5000.
+
+From `Backend/`:
+
+```powershell
+npm install
+npm run dev
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
-### Action Checklist
-- [x] **Frontend:** Completely removed `InternshipsView`, sidebar links, routes, mock data, and types.
-- [x] **Frontend:** Added Google Calendar & Exam Schedules widget to the dashboard.
-- [x] **Frontend:** Confirmed responsive design (phones, tablets, laptops) with clean `npm run build` and `tsc` checks.
-- [x] **Frontend:** Implemented lazy image loading (`loading="lazy"`, `decoding="async"`) and on-demand lazy PDF streaming downloads.
-- [x] **Backend Phase 1:** Scaffold Node.js + TypeScript + Express + Socket.io in `Backend/`.
-- [x] **Backend Phase 2:** Initialize Prisma with PostgreSQL, define relational models (no internships), and author comprehensive seed script.
-- [x] **Backend Phase 3:** Build Auth, Attendance, IA Marks, Assignments, and Announcements REST APIs with 3,000-user traffic throttling.
-- [x] **Backend Phase 4:** Integrate Cloudinary and Multer memory streaming for academic file uploads.
-- [x] **Backend Phase 5:** Connect Socket.io for live announcements and WhatsApp Business API for attendance alerts.
-- [x] **Backend Phase 6:** Implement Google Calendar sync and RFC 5545 `.ics` export endpoints.
-- [x] **Backend Phase 7:** Add Gemini RAG over approved syllabus notes with a no-context response.
-- [x] **Backend Phase 8:** Wire up frontend API client with automatic token injection and offline resilience.
+The browser client defaults to `http://localhost:5000/api`; set `VITE_API_URL` in `Frontend/.env.local` when the API is hosted elsewhere. Do not expose backend secrets through frontend `VITE_*` variables.
+
+## Current limitations
+
+- PDF is the only supported ingestion format; non-PDF files can be uploaded but are skipped by the ingestion script.
+- Chat, resource, and paper operations require a reachable configured database; Gemini chat and PDF transcription require valid Gemini configuration.
+- AI rate-limit counters are process-local and are not a distributed quota mechanism.
+- The calendar ICS service currently adds a fixed IA-2 event date; it is not a live exam schedule.
+- The frontend does not currently connect to the backend Socket.IO server.
+- Library storage models exist, but there are no library controllers, routes, or frontend pages.
+- Configured request limits have not been presented as load-test results.
+
+## Related documentation
+
+- [Root project guide](../README.md)
+- [Frontend guide](../Frontend/README.md)
+- [Schema and migration specification](../SCHEMA_CHANGES.md)
+- [Historical audit snapshot](../AUDIT.md)

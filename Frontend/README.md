@@ -1,16 +1,57 @@
-<div align="center">
-  <img width="800" alt="JCET Bridge Banner" src="public/jcet-hero.jpg" style="border-radius: 20px; max-width: 100%; height: auto;" />
-  <h1>JCET-Bridge</h1>
-  <p><strong>One Portal. Endless Possibilities.</strong></p>
-  <p>Unified academic portal for Jain College of Engineering & Technology (JCET) – resources, assignments, IA track record, and academic AI assistant.</p>
-</div>
+# JCET-Bridge Frontend
 
-## Run Locally
+The frontend is a React 19, TypeScript, Vite, Tailwind CSS application. It contains the public landing page, user authentication screens, role-protected academic dashboards, lecturer resource/moderation workflows, and the Gemini RAG chat UI.
 
-**Prerequisites:** Node.js
+## Requirements
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in `.env.local` to your Gemini API key (optional)
-3. Run the app:
-   `npm run dev`
+- Node.js 22.12 or newer
+- npm
+- The JCET-Bridge backend running for API-backed pages
+
+## Run locally
+
+From `Frontend/`:
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Vite serves the development app at `http://localhost:3000`. Configure:
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `VITE_API_URL` | Backend API base URL, including `/api` | `http://localhost:5000/api` |
+| `VITE_MAX_UPLOAD_MB` | Client-side upload size limit | `20` |
+
+These are public frontend settings. **Never put Gemini credentials, database URLs, or other secrets in `VITE_*` variables.** Gemini configuration belongs in `Backend/.env`.
+
+## Main routes
+
+- Public: `/`, `/login`, `/signup`
+- Separate administrator login and dashboard: `/admin/login`, `/admin`
+- Signed-in dashboard: `/dashboard`
+- Student pages: `/dashboard/track-record`, `/dashboard/assignments`
+- Signed-in resource, paper, announcement, settings, and AI pages: `/dashboard/resources`, `/dashboard/papers`, `/dashboard/announcements`, `/dashboard/settings`, `/dashboard/ai`
+- Lecturer-only pages: `/dashboard/resources/upload`, `/dashboard/moderation`
+
+The frontend’s route guards improve navigation but do not replace backend authentication and role checks. User sessions use the user token; administrator authentication uses a separate token scope.
+
+## API integration
+
+`src/services/api.ts` is the shared fetch client. It attaches the appropriate bearer token and exposes API groups for authentication, academics, subjects, resources, papers, assignments, moderation, announcements, and AI chat. The AI assistant calls `POST /api/ai/chat`; the browser never calls Gemini directly.
+
+Page-level API calls currently power the dashboard attendance/IA summaries, resources, paper upload/listing, assignments and submissions, announcements, lecturer moderation, subject selectors, and AI assistant. The backend also has Socket.IO support, but this frontend does not currently connect a Socket.IO client.
+
+See the root [project README](../README.md) for user workflows, API examples, and backend setup.
+
+## Checks and production build
+
+```powershell
+npm run lint
+npm run build
+npm run preview
+```
+
+`lint` runs the TypeScript compiler without emitting files. `build` creates the static production bundle in `dist/`; `preview` serves that bundle locally.

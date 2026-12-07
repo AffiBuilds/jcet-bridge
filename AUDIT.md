@@ -1,12 +1,13 @@
-# JCET-Bridge Architecture & Codebase Audit Report
+# JCET-Bridge Architecture & Codebase Audit Report (Historical Snapshot)
 
 > [!NOTE]
-> **Post-Audit Backend Updates (Nov 28 – Dec 1, 2026):** Since this November 27 audit, the `Backend/` database schema (`prisma/schema.prisma`) has been finalized for **CSE / VTU 2022** with Supabase PostgreSQL + `pgvector` migrations, `idNumber`-based Zod identity validation, isolated Admin JWT authentication (`ADMIN_JWT_SECRET`, `requireAdmin`, `AdminAuditLog`, `scripts/create-admin.ts`), a tested internal marks calculator (`marks.service.ts` + Vitest), an idempotent `seed.ts`, and `tsconfig.build.json`. Frontend-to-backend integration remains pending.
+> **Historical snapshot:** The findings below describe the repository as inspected on November 27, 2026, with a limited backend update note added through December 1. They are not a current inventory; later implementation invalidated several findings and recommendations. Use the root [`README.md`](README.md), [`Backend/ARCHITECTURE_AND_PLAN.md`](Backend/ARCHITECTURE_AND_PLAN.md), [`Frontend/README.md`](Frontend/README.md), and [`SCHEMA_CHANGES.md`](SCHEMA_CHANGES.md) for current behavior.
+>
+> **Current status addendum (December 7, 2026):** The Prisma schema remains scoped to CSE / VTU 2022 and includes the `DocumentChunk` pgvector model. Backend user/admin authentication, resource and paper uploads/moderation, assignment and announcement APIs, and Gemini RAG ingestion/chat have been added or updated since this audit. The frontend now calls backend APIs for authentication, academic summaries, subjects, resources, papers, assignments, announcements, moderation, and AI chat. See the current documentation above for route access and remaining limitations. This addendum is a documentation summary, not a new security audit or load test.
 
 **Date of Audit:** November 27, 2026  
 **Audited Repository:** `https://github.com/AffiBuilds/jcet-bridge.git` (`main` branch)  
-**Workspace:** `d:\JCET-Bridge`  
-**Stack Inspected:** React 19, Vite, Tailwind CSS v4, Node.js, Express, TypeScript, Prisma ORM, PostgreSQL, Socket.io, Cloudinary, Ollama  
+**Stack Inspected at Audit Time:** React 19, Vite, Tailwind CSS v4, Node.js, Express, TypeScript, Prisma ORM, PostgreSQL, Socket.io, Cloudinary, Ollama
 
 ---
 

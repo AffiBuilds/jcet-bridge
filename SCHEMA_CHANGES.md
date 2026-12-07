@@ -1,8 +1,10 @@
 # Schema Redesign & Migration Specification (`SCHEMA_CHANGES.md`)
 
-**Updated:** December 3, 2026  
-**Scope:** `Backend/prisma/schema.prisma`, Supabase PostgreSQL Migrations, Idempotent Seed Script (`seed.ts`), Identity & Admin Security, Marks Calculator & Unit Tests  
-**TypeScript & Test Status:** `npx tsc --noEmit` passing with **0 errors** (`src/`, `prisma/`, `scripts/`) and `npm test` passing (**6/6** Vitest tests)
+**Updated:** December 7, 2026
+
+**Scope:** `Backend/prisma/schema.prisma`, PostgreSQL migrations, idempotent seed script, identity/admin security, marks calculator, and the current `DocumentChunk` RAG usage.
+
+**Last recorded TypeScript & test status:** `npx tsc --noEmit` passed and `npm test` passed (**24 tests across 7 Vitest files**).
 
 ---
 
@@ -13,6 +15,12 @@ The database schema and backend type system are locked to **CSE branch, VTU 2022
 - Renamed `User.usnOrId` to `User.idNumber` across schema, JWT payloads, controllers, and seed.
 - Added strict PostgreSQL enums, `Subject` catalog, unified `Paper` archive, `DocumentChunk` with 768-dimensional `pgvector` embeddings, full Library models (`Book`, `BookCopy`, `Booking`, `ReminderLog`, `LibrarySettings`), `InternalMarksConfig`, and `AdminAuditLog`.
 - Enforced identity rules with Zod (`Backend/src/config/identity.ts`) and isolated Admin authentication (`ADMIN_JWT_SECRET`, `aud: 'admin'`, 2h expiry, `requireAdmin` middleware).
+
+### Current document RAG status (December 7, 2026)
+
+The existing `DocumentChunk` model is used by the Gemini RAG pipeline. Its `vector(768)` embedding and existing HNSW index are unchanged. The application now stores approved PDF-derived chunks with page/source metadata, performs approved-document cosine retrieval, and returns source metadata from `/api/ai/chat`. The ingestion CLI and chat implementation do not require new Prisma fields; **no Prisma schema or migration changes were made for these application changes**.
+
+See [`Backend/ARCHITECTURE_AND_PLAN.md`](Backend/ARCHITECTURE_AND_PLAN.md) for chunking, ingestion, retrieval, and API behavior. The full project workflow is documented in [`README.md`](README.md).
 
 ---
 
@@ -63,6 +71,8 @@ Removed legacy enums/models: `Scheme`, `Trend`, `ReminderChannel`, `IaPaper`, `I
 - **Idempotent Seed (`Backend/prisma/seed.ts`)**:
   - Run via `npm run db:seed` with `SEED_DEFAULT_PASSWORD` in env. Upserts 2 lecturers (`isApproved: false`), 1 librarian (`isApproved: true`), 5 students (`2JH24CS001`–`005`), subjects, 10 books with copies, sample resource/paper/announcement/assignment, attendance/IA scores, `LibrarySettings`, and `InternalMarksConfig`. Never creates or modifies `ADMIN` accounts.
 - **Marks Calculator & Tests (`Backend/src/services/marks.service.ts`, `marks.service.test.ts`)**:
-  - Pure `calculateInternals(ia1, ia2, config)` tested with Vitest (`npm test`, 6/6 passing).
+  - Pure `calculateInternals(ia1, ia2, config)` is covered by the Vitest suite.
 - **TypeScript Config (`Backend/tsconfig.json`, `Backend/tsconfig.build.json`)**:
   - `npx tsc --noEmit` checks `src/**/*`, `prisma/**/*.ts`, and `scripts/**/*.ts`; `npm run build` (`tsc -p tsconfig.build.json`) emits only `src/**/*`.
+- **Last recorded full validation**:
+  - `npx tsc --noEmit` passed; `npm test` passed with 24 tests across 7 files. Re-run these commands after code changes to verify the current checkout.
