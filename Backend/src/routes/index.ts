@@ -15,6 +15,7 @@ import { moderationRouter } from './moderation.routes.js';
 import { subjectsRouter } from './subjects.routes.js';
 import { calendarRouter } from './calendar.routes.js';
 import { ragRouter } from './rag.routes.js';
+import { libraryRouter } from './library.routes.js';
 
 export const rootApiRouter = Router();
 
@@ -31,3 +32,4 @@ rootApiRouter.use('/moderation', moderationRouter);
 rootApiRouter.use('/subjects', subjectsRouter);
 rootApiRouter.use('/calendar', calendarRouter);
 rootApiRouter.use('/ai', ragRouter);
+rootApiRouter.use('/library', libraryRouter);

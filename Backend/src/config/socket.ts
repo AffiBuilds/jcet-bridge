@@ -1,11 +1,52 @@
 import { Server as HttpServer } from 'http';
-import { Server as SocketIOServer } from 'socket.io';
+import jwt from 'jsonwebtoken';
+import { Role } from '@prisma/client';
+import { DefaultEventsMap, Server as SocketIOServer } from 'socket.io';
 import { ENV } from './env.js';
+import type { AuthenticatedUser } from '../middleware/auth.middleware.js';
 
-let io: SocketIOServer | null = null;
+interface LibraryBookingEvent {
+  bookingId: string;
+  studentId: string;
+  bookId: string;
+  bookTitle: string;
+  status: string;
+}
 
-export const initSocket = (httpServer: HttpServer): SocketIOServer => {
-  io = new SocketIOServer(httpServer, {
+interface ServerToClientEvents {
+  new_announcement: (payload: {
+    id: string;
+    title: string;
+    category: string;
+    author: string;
+    content: string;
+    date: string;
+    isUrgent: boolean;
+  }) => void;
+  'library:booking-created': (payload: LibraryBookingEvent) => void;
+  'library:booking-updated': (payload: LibraryBookingEvent) => void;
+}
+
+interface SocketData {
+  user: AuthenticatedUser;
+}
+
+type AuthenticatedSocketServer = SocketIOServer<
+  DefaultEventsMap,
+  ServerToClientEvents,
+  DefaultEventsMap,
+  SocketData
+>;
+
+let io: AuthenticatedSocketServer | null = null;
+
+export const initSocket = (httpServer: HttpServer): AuthenticatedSocketServer => {
+  io = new SocketIOServer<
+    DefaultEventsMap,
+    ServerToClientEvents,
+    DefaultEventsMap,
+    SocketData
+  >(httpServer, {
     cors: {
       origin: [ENV.CLIENT_URL, 'http://localhost:3000'],
       methods: ['GET', 'POST'],
@@ -13,24 +54,50 @@ export const initSocket = (httpServer: HttpServer): SocketIOServer => {
     },
   });
 
+  io.use((socket, next) => {
+    const authToken = socket.handshake.auth?.token;
+    const authorization = socket.handshake.headers.authorization;
+    const rawToken =
+      typeof authToken === 'string'
+        ? authToken
+        : typeof authorization === 'string' && authorization.startsWith('Bearer ')
+          ? authorization.slice('Bearer '.length)
+          : undefined;
+
+    if (!rawToken) {
+      next(new Error('Unauthorized'));
+      return;
+    }
+
+    try {
+      const decoded = jwt.verify(rawToken, ENV.JWT_SECRET, { audience: 'user' });
+      if (
+        typeof decoded === 'string' ||
+        typeof decoded.userId !== 'string' ||
+        !Object.values(Role).includes(decoded.role as Role) ||
+        decoded.role === Role.ADMIN
+      ) {
+        next(new Error('Unauthorized'));
+        return;
+      }
+
+      socket.data.user = decoded as AuthenticatedUser;
+      next();
+    } catch {
+      next(new Error('Unauthorized'));
+    }
+  });
+
   io.on('connection', (socket) => {
-    console.log(`🔌 [Socket.io] Client connected: ${socket.id}`);
-
-    // Join room for specific student / department / role
-    socket.on('join_room', (room: string) => {
-      socket.join(room);
-      console.log(`📡 [Socket.io] Socket ${socket.id} joined room: ${room}`);
-    });
-
-    socket.on('disconnect', () => {
-      console.log(`❌ [Socket.io] Client disconnected: ${socket.id}`);
-    });
+    const user = socket.data.user;
+    socket.join(`user:${user.userId}`);
+    if (user.role === Role.LIBRARIAN) socket.join('role:librarian');
   });
 
   return io;
 };
 
-export const getIO = (): SocketIOServer => {
+export const getIO = (): AuthenticatedSocketServer => {
   if (!io) {
     throw new Error('Socket.io has not been initialized yet!');
   }

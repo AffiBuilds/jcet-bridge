@@ -3,7 +3,7 @@
  *
  * - Validates inputs with Zod schemas from config/identity.ts
  * - STUDENT accounts are auto-approved and derive admissionYear from USN
- * - LECTURER & LIBRARIAN accounts start with isApproved=false until ADMIN approves
+ * - LECTURER accounts await ADMIN approval; LIBRARIAN accounts are approved by their signup code
  * - ADMIN accounts cannot register here and cannot log in via /api/auth/login
  */
 
@@ -18,6 +18,7 @@ import {
   deriveAdmissionYear,
   loginSchema,
   registerSchema,
+  verifyLibrarianSignupCode,
   verifyStaffSignupCode,
 } from '../config/identity.js';
 import { AuthenticatedRequest } from '../middleware/auth.middleware.js';
@@ -40,10 +41,14 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
 
     const data = parsed.data;
 
-    if (
-      data.role === 'LECTURER' &&
-      !verifyStaffSignupCode(data.staffCode, ENV.STAFF_SIGNUP_CODE)
-    ) {
+    const hasValidStaffCode =
+      data.role === 'LECTURER'
+        ? verifyStaffSignupCode(data.staffCode, ENV.STAFF_SIGNUP_CODE)
+        : data.role === 'LIBRARIAN'
+          ? verifyLibrarianSignupCode(data.staffCode, ENV.LIBRARIAN_SIGNUP_CODE)
+          : true;
+
+    if (!hasValidStaffCode) {
       res.status(403).json({
         error: 'Forbidden',
         message: 'Invalid staff access code.',
@@ -72,7 +77,6 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
 
     const passwordHash = await bcrypt.hash(data.password, 10);
     const isStudent = data.role === 'STUDENT';
-    const isApproved = data.role === 'STUDENT' || data.role === 'LECTURER';
     const admissionYear = isStudent ? deriveAdmissionYear(data.idNumber) : null;
 
     const newUser = await prisma.user.create({
@@ -82,7 +86,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         passwordHash,
         name: data.name,
         role: data.role as Role,
-        isApproved, // Students auto-approved; Lecturers approved with valid staffCode; Librarians require admin approval
+        isApproved: data.role !== 'LECTURER',
         isActive: true,
         semester: isStudent ? data.semester : null,
         section: isStudent ? data.section : null,
@@ -90,22 +94,6 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         phone: data.phone || null,
       },
     });
-
-    // Only issue a session token if the account is already approved (STUDENT)
-    if (!newUser.isApproved) {
-      res.status(201).json({
-        message: 'Registration submitted. Your account is pending administrator approval.',
-        user: {
-          id: newUser.id,
-          idNumber: newUser.idNumber,
-          name: newUser.name,
-          email: newUser.email,
-          role: newUser.role,
-          isApproved: newUser.isApproved,
-        },
-      });
-      return;
-    }
 
     const token = jwt.sign(
       {
@@ -136,7 +124,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       },
     });
   } catch (error: any) {
-    console.error('Registration Error:', error);
+    console.error('Registration Error.');
     res.status(500).json({ error: 'Server Error', message: error.message });
   }
 };

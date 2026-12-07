@@ -46,10 +46,19 @@ if (!Number.isFinite(parsedMaxUploadMb) || parsedMaxUploadMb <= 0) {
 }
 
 const staffSignupCode = process.env.STAFF_SIGNUP_CODE?.trim();
+const librarianSignupCode = process.env.LIBRARIAN_SIGNUP_CODE?.trim();
 if (!staffSignupCode || staffSignupCode.length < 12) {
   throw new Error(
     'FATAL: STAFF_SIGNUP_CODE environment variable is missing or shorter than 12 characters.'
   );
+}
+if (!librarianSignupCode || librarianSignupCode.length < 12) {
+  throw new Error(
+    'FATAL: LIBRARIAN_SIGNUP_CODE environment variable is missing or shorter than 12 characters.'
+  );
+}
+if (staffSignupCode === librarianSignupCode) {
+  throw new Error('FATAL: LIBRARIAN_SIGNUP_CODE must differ from STAFF_SIGNUP_CODE.');
 }
 
 const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
@@ -97,6 +106,7 @@ export const ENV = {
   CLOUDINARY_API_SECRET: cloudinaryApiSecret,
   MAX_UPLOAD_MB: parsedMaxUploadMb,
   STAFF_SIGNUP_CODE: staffSignupCode,
+  LIBRARIAN_SIGNUP_CODE: librarianSignupCode,
   GEMINI_API_KEY: geminiApiKey,
   GEMINI_CHAT_MODEL: geminiChatModel,
   GEMINI_EMBEDDING_MODEL: geminiEmbeddingModel,

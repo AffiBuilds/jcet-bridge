@@ -87,21 +87,26 @@ export const adminLoginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-/**
- * Constant-time comparison for lecturer staff signup access code.
- */
+function verifySignupCode(provided: string | undefined, expected: string): boolean {
+  const providedDigest = crypto
+    .createHash('sha256')
+    .update(provided ?? '', 'utf8')
+    .digest();
+  const expectedDigest = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  const matches = crypto.timingSafeEqual(providedDigest, expectedDigest);
+  return Boolean(provided) && Boolean(expected) && matches;
+}
+
 export function verifyStaffSignupCode(
   provided: string | undefined,
   expected: string
 ): boolean {
-  if (!provided || !expected) {
-    return false;
-  }
-  const providedBuf = Buffer.from(provided, 'utf8');
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  if (providedBuf.length !== expectedBuf.length) {
-    crypto.timingSafeEqual(expectedBuf, expectedBuf);
-    return false;
-  }
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+  return verifySignupCode(provided, expected);
+}
+
+export function verifyLibrarianSignupCode(
+  provided: string | undefined,
+  expected: string
+): boolean {
+  return verifySignupCode(provided, expected);
 }
