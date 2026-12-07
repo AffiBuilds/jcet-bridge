@@ -1,32 +1,86 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Bell, BookOpenCheck, FileText, RefreshCw, TrendingUp, Upload } from 'lucide-react';
+import {
+  AlertCircle,
+  Bell,
+  FileText,
+  Lightbulb,
+  RefreshCw,
+  Sparkles,
+  TrendingUp,
+  Upload,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { academicsApi, announcementsApi, ApiError } from '../services/api';
-import type {
-  AnnouncementItem,
-  AttendanceResponse,
-  AttendanceStatus,
-  IaScoreRecord,
-} from '../types/api';
+import type { AnnouncementItem, IaScoreRecord } from '../types/api';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
-import { StatusPill, type StatusTone } from '../components/ui/StatusPill';
+import { StatusPill } from '../components/ui/StatusPill';
 
-function attendanceTone(status: AttendanceStatus): StatusTone {
-  if (status === 'SAFE') return 'success';
-  if (status === 'WARNING') return 'warning';
-  return 'danger';
+interface DailyThought {
+  quote: string;
+  author: string;
+  tip: string;
+}
+
+const DAILY_THOUGHTS: DailyThought[] = [
+  {
+    quote: 'First, solve the problem. Then, write the code.',
+    author: 'John Johnson',
+    tip: 'Sketch your data flow or pseudocode on paper for 5 minutes before opening the editor.',
+  },
+  {
+    quote: 'The only way to learn a new programming language is by writing programs in it.',
+    author: 'Dennis Ritchie',
+    tip: 'Build one small working example from today’s lecture notes instead of only re-reading slides.',
+  },
+  {
+    quote: 'Simplicity is prerequisite for reliability.',
+    author: 'Edsger W. Dijkstra',
+    tip: 'Break large assignments into small, testable functions and verify each step early.',
+  },
+  {
+    quote: 'An investment in knowledge pays the best interest.',
+    author: 'Benjamin Franklin',
+    tip: 'Spend 20 focused minutes reviewing one module from Resources before tomorrow’s class.',
+  },
+  {
+    quote: 'Talk is cheap. Show me the code.',
+    author: 'Linus Torvalds',
+    tip: 'Turn theory concepts into short lab experiments to lock in how they behave in practice.',
+  },
+  {
+    quote: 'Make it work, make it right, make it fast.',
+    author: 'Kent Beck',
+    tip: 'Get a clean baseline solution working first, then refine edge cases and performance.',
+  },
+  {
+    quote: 'Knowledge is of no value unless you put it into practice.',
+    author: 'Anton Chekhov',
+    tip: 'Try solving two past IA questions under a timer and check gaps with Ask AI.',
+  },
+  {
+    quote: 'Consistency beats intensity when building mastery.',
+    author: 'Engineering Study Habit',
+    tip: 'Reviewing one topic a day prevents last-minute cramming before internal assessments.',
+  },
+];
+
+function getDayOfYearIndex(total: number): number {
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 0);
+  const diffDays = Math.floor((now.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.abs(diffDays) % total;
 }
 
 export const DashboardHome: React.FC = () => {
   const { user } = useAuth();
   const isStudent = user?.role === 'STUDENT';
 
-  const [attendance, setAttendance] = useState<AttendanceResponse | null>(null);
+  const [thoughtIndex, setThoughtIndex] = useState(() => getDayOfYearIndex(DAILY_THOUGHTS.length));
   const [iaScores, setIaScores] = useState<IaScoreRecord[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,17 +92,14 @@ export const DashboardHome: React.FC = () => {
     try {
       const announcementsPromise = announcementsApi.getAnnouncements();
       if (isStudent) {
-        const [attRes, iaRes, annRes] = await Promise.all([
-          academicsApi.getAttendance(),
+        const [iaRes, annRes] = await Promise.all([
           academicsApi.getIaScores(),
           announcementsPromise,
         ]);
-        setAttendance(attRes);
         setIaScores(iaRes.iaScores);
         setAnnouncements(annRes.announcements);
       } else {
         const annRes = await announcementsPromise;
-        setAttendance(null);
         setIaScores([]);
         setAnnouncements(annRes.announcements);
       }
@@ -95,10 +146,11 @@ export const DashboardHome: React.FC = () => {
     );
   }
 
+  const currentThought = DAILY_THOUGHTS[thoughtIndex % DAILY_THOUGHTS.length];
   const latestAnnouncements = announcements.slice(0, 5);
   const quickActions = [
     { label: 'Resources', to: '/dashboard/resources', roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'] },
-    { label: 'Question papers', to: '/dashboard/papers', roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'] },
+    { label: 'Upload file', to: '/dashboard/papers', roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'] },
     { label: 'Assignments', to: '/dashboard/assignments', roles: ['STUDENT', 'LECTURER'] },
     { label: 'Upload resource', to: '/dashboard/resources/upload', roles: ['LECTURER'] },
     { label: 'Moderation', to: '/dashboard/moderation', roles: ['LECTURER'] },
@@ -146,7 +198,7 @@ export const DashboardHome: React.FC = () => {
             >
               {action.label === 'Assignments' ? (
                 <FileText className="h-3.5 w-3.5" />
-              ) : action.label === 'Upload resource' ? (
+              ) : action.label === 'Upload resource' || action.label === 'Upload file' ? (
                 <Upload className="h-3.5 w-3.5" />
               ) : null}
               {action.label}
@@ -157,67 +209,55 @@ export const DashboardHome: React.FC = () => {
 
       {isStudent && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Card className="lg:col-span-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BookOpenCheck className="w-4 h-4 text-[#7C51B0]" />
-                <h2 className="text-sm font-bold text-[#252532]">Attendance Summary</h2>
+          <Card className="lg:col-span-5 flex flex-col justify-between space-y-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="w-4 h-4 text-[#7C51B0]" />
+                  <h2 className="text-sm font-bold text-[#252532]">Thought of the Day</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setThoughtIndex((idx) => (idx + 1) % DAILY_THOUGHTS.length)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#E8DDF5] bg-[#F8F7FB] px-2.5 py-1 text-[11px] font-semibold text-[#4A2E73] transition-colors hover:bg-[#E8DDF5]"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Next
+                </button>
               </div>
-              {attendance && attendance.records.length > 0 ? (
-                <StatusPill
-                  tone={attendanceTone(attendance.overall.status)}
-                  label={attendance.overall.status}
-                />
-              ) : (
-                <StatusPill tone="neutral" label="No data" />
-              )}
+
+              <blockquote className="rounded-2xl border border-[#E8DDF5] bg-[#F8F7FB] p-4 space-y-2">
+                <p className="text-sm font-semibold leading-relaxed text-[#252532]">
+                  “{currentThought.quote}”
+                </p>
+                <footer className="text-xs font-medium text-[#7C51B0]">
+                  — {currentThought.author}
+                </footer>
+              </blockquote>
+
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                  Daily Study Focus
+                </p>
+                <p className="text-xs leading-relaxed text-neutral-600">{currentThought.tip}</p>
+              </div>
             </div>
 
-            {attendance && attendance.records.length > 0 ? (
-              <>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-[#252532]">
-                    {attendance.overall.overallPercentage}%
-                  </span>
-                  <span className="text-xs text-neutral-500">
-                    ({attendance.overall.totalAttended} / {attendance.overall.totalHeld} classes)
-                  </span>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-[#E8DDF5]">
-                  {attendance.records.slice(0, 4).map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="flex items-center justify-between text-xs gap-2"
-                    >
-                      <span className="font-mono font-semibold text-[#252532]">
-                        {rec.subjectCode}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-neutral-500">
-                          {rec.attended}/{rec.total} ({rec.percentage}%)
-                        </span>
-                        <StatusPill
-                          tone={attendanceTone(rec.status)}
-                          label={rec.status}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <Link
-                  to="/dashboard/track-record"
-                  className="inline-block text-xs font-semibold text-[#7C51B0] hover:underline pt-1"
-                >
-                  View full track record →
-                </Link>
-              </>
-            ) : (
-              <p className="text-xs text-neutral-500 py-2">
-                No attendance records available yet.
-              </p>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E8DDF5]">
+              <Link
+                to="/dashboard/ai"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7C51B0] hover:underline"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Ask AI Tutor
+              </Link>
+              <Link
+                to="/dashboard/track-record"
+                className="text-xs font-semibold text-[#7C51B0] hover:underline"
+              >
+                View full track record →
+              </Link>
+            </div>
           </Card>
 
           <Card className="lg:col-span-7 space-y-4">

@@ -15,7 +15,7 @@ resourcesRouter.get('/', requireAuth, getResources);
 resourcesRouter.post(
   '/',
   requireAuth,
-  requireRole([Role.LECTURER]),
+  requireRole([Role.STUDENT, Role.LECTURER]),
   uploadRateLimiter,
   handleSingleFileUpload('file', true),
   createResource

@@ -3,7 +3,7 @@ import {
   Bell,
   BookOpen,
   ClipboardList,
-  FileCheck2,
+  FileUp,
   LayoutDashboard,
   Library,
   Settings,
@@ -49,9 +49,9 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
   },
   {
-    label: 'Question Papers',
+    label: 'Upload File',
     to: '/dashboard/papers',
-    icon: FileCheck2,
+    icon: FileUp,
     roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
   },
   {

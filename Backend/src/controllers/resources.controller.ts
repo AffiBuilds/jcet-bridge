@@ -124,7 +124,7 @@ export const getResources = async (req: AuthenticatedRequest, res: Response): Pr
 };
 
 /**
- * Upload and Create a Resource (LECTURER only, auto-approved)
+ * Upload and Create a Resource (STUDENT -> PENDING, LECTURER -> APPROVED)
  * POST /api/resources
  */
 export const createResource = async (
@@ -135,7 +135,8 @@ export const createResource = async (
 
   try {
     const userId = req.user?.userId;
-    if (!userId) {
+    const role = req.user?.role;
+    if (!userId || !role) {
       res.status(401).json({ error: 'Unauthorized', message: 'User context missing.' });
       return;
     }
@@ -174,6 +175,9 @@ export const createResource = async (
     });
     uploadedPublicId = uploaded.publicId;
 
+    const status =
+      role === Role.LECTURER ? ModerationStatus.APPROVED : ModerationStatus.PENDING;
+
     const resource = await prisma.resource.create({
       data: {
         title: data.title,
@@ -189,13 +193,16 @@ export const createResource = async (
         moduleNumber: data.moduleNumber ?? null,
         academicYear: data.academicYear ?? null,
         previewSnippet: data.previewSnippet ?? null,
-        status: ModerationStatus.APPROVED,
+        status,
         uploadedById: userId,
       },
     });
 
     res.status(201).json({
-      message: 'Resource uploaded and published; queued for document ingestion.',
+      message:
+        status === ModerationStatus.APPROVED
+          ? 'Resource uploaded and published; queued for document ingestion.'
+          : 'Resource submitted for lecturer moderation.',
       resource,
     });
   } catch (error: any) {
