@@ -8,9 +8,19 @@ import type { AuthenticatedUser } from '../middleware/auth.middleware.js';
 interface LibraryBookingEvent {
   bookingId: string;
   studentId: string;
+  studentName: string;
+  studentIdNumber: string;
   bookId: string;
   bookTitle: string;
+  accessionNumber: string;
   status: string;
+  pickupDeadline: string;
+  qrExpiresAt: string;
+  collectedAt: string | null;
+  dueDate: string | null;
+  returnedAt: string | null;
+  renewalCount: number;
+  createdAt: string;
 }
 
 interface ServerToClientEvents {

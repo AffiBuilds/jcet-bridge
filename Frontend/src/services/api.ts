@@ -16,7 +16,15 @@ import type {
   LibraryBookingQrResponse,
   LibraryBookingResponse,
   LibraryBookingsResponse,
+  LibraryBook,
   LibraryBooksResponse,
+  LibrarianBooking,
+  LibrarianBookingsResponse,
+  ScannedLibraryBooking,
+  LibrarySettings,
+  LibrarySettingsUpdate,
+  CreateLibraryBookRequest,
+  UpdateLibraryBookRequest,
   LoginRequest,
   LoginResponse,
   MeResponse,
@@ -349,6 +357,78 @@ export const libraryApi = {
       'user'
     );
   },
+  getLibrarianBookings: (params?: {
+    status?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<LibrarianBookingsResponse> => {
+    const query = new URLSearchParams();
+    if (params?.status && params.status !== 'All') query.set('status', params.status);
+    if (params?.search?.trim()) query.set('search', params.search.trim());
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString();
+    return request<LibrarianBookingsResponse>(
+      `/library/bookings${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      'user'
+    );
+  },
+  scanBookingQr: (token: string): Promise<{ booking: ScannedLibraryBooking }> =>
+    request<{ booking: ScannedLibraryBooking }>(
+      '/library/scan',
+      { method: 'POST', body: JSON.stringify({ token }) },
+      'user'
+    ),
+  collectBooking: (bookingId: string): Promise<{ booking: LibrarianBooking }> =>
+    request<{ booking: LibrarianBooking }>(
+      `/library/bookings/${encodeURIComponent(bookingId)}/collect`,
+      { method: 'POST' },
+      'user'
+    ),
+  returnBooking: (bookingId: string): Promise<{ booking: LibrarianBooking }> =>
+    request<{ booking: LibrarianBooking }>(
+      `/library/bookings/${encodeURIComponent(bookingId)}/return`,
+      { method: 'POST' },
+      'user'
+    ),
+  createLibraryBook: (
+    payload: CreateLibraryBookRequest
+  ): Promise<{ book: Pick<LibraryBook, 'id' | 'isbn' | 'title' | 'author' | 'category'> }> =>
+    request<{ book: Pick<LibraryBook, 'id' | 'isbn' | 'title' | 'author' | 'category'> }>(
+      '/library/books',
+      { method: 'POST', body: JSON.stringify(payload) },
+      'user'
+    ),
+  updateLibraryBook: (
+    bookId: string,
+    payload: UpdateLibraryBookRequest
+  ): Promise<{ book: Pick<LibraryBook, 'id' | 'isbn' | 'title' | 'author' | 'category'> }> =>
+    request<{ book: Pick<LibraryBook, 'id' | 'isbn' | 'title' | 'author' | 'category'> }>(
+      `/library/books/${encodeURIComponent(bookId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      'user'
+    ),
+  addBookCopies: (
+    bookId: string,
+    copies: string[]
+  ): Promise<{ copies: Array<{ id: string; accessionNumber: string; isAvailable: boolean }> }> =>
+    request<{ copies: Array<{ id: string; accessionNumber: string; isAvailable: boolean }> }>(
+      `/library/books/${encodeURIComponent(bookId)}/copies`,
+      { method: 'POST', body: JSON.stringify({ copies }) },
+      'user'
+    ),
+  getLibrarySettings: (): Promise<{ settings: LibrarySettings }> =>
+    request<{ settings: LibrarySettings }>('/library/settings', { method: 'GET' }, 'user'),
+  updateLibrarySettings: (
+    settings: LibrarySettingsUpdate
+  ): Promise<{ settings: LibrarySettings }> =>
+    request<{ settings: LibrarySettings }>(
+      '/library/settings',
+      { method: 'PATCH', body: JSON.stringify(settings) },
+      'user'
+    ),
   getBookingQr: (bookingId: string): Promise<LibraryBookingQrResponse> =>
     request<LibraryBookingQrResponse>(
       `/library/bookings/${encodeURIComponent(bookingId)}/qr`,

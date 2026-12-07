@@ -484,10 +484,13 @@ export interface LibraryBook {
   title: string;
   author: string;
   isbn: string;
+  publisher: string | null;
+  edition: string | null;
   category: string;
   shelfLocation: string | null;
   coverUrl: string | null;
   description: string | null;
+  totalCopies: number;
   availableCopies: number;
 }
 
@@ -522,6 +525,101 @@ export interface LibraryBookingsResponse {
   bookings: LibraryBooking[];
   pagination: LibraryPagination;
 }
+
+export interface LibrarianBooking {
+  id: string;
+  status: BookingStatus;
+  pickupDeadline: string;
+  qrExpiresAt: string;
+  collectedAt: string | null;
+  dueDate: string | null;
+  returnedAt: string | null;
+  renewalCount: number;
+  createdAt: string;
+  student: {
+    name: string;
+    idNumber: string;
+  };
+  bookCopy: {
+    accessionNumber: string;
+    book: {
+      title: string;
+    };
+  };
+}
+
+export interface LibrarianBookingsResponse {
+  bookings: LibrarianBooking[];
+  pagination: LibraryPagination;
+}
+
+export interface LibraryBookingEvent {
+  bookingId: string;
+  studentId: string;
+  studentName: string;
+  studentIdNumber: string;
+  bookId: string;
+  bookTitle: string;
+  accessionNumber: string;
+  status: BookingStatus;
+  pickupDeadline: string;
+  qrExpiresAt: string;
+  collectedAt: string | null;
+  dueDate: string | null;
+  returnedAt: string | null;
+  renewalCount: number;
+  createdAt: string;
+}
+
+export interface ScannedLibraryBooking {
+  id: string;
+  status: BookingStatus;
+  student: {
+    name: string;
+    idNumber: string;
+  };
+  book: {
+    title: string;
+    accessionNumber: string;
+  };
+  pickupDeadline: string;
+  qrExpiresAt: string;
+  collectedAt: string | null;
+  dueDate: string | null;
+}
+
+export interface LibrarySettings {
+  id: string;
+  loanDays: number;
+  pickupWindowHours: number;
+  maxActiveBookingsPerStudent: number;
+  reminderDaysBeforeDue: number;
+  maxRenewals: number;
+  updatedAt: string;
+}
+
+export interface LibrarySettingsUpdate {
+  loanDays?: number;
+  pickupWindowHours?: number;
+  maxActiveBookingsPerStudent?: number;
+  reminderDaysBeforeDue?: number;
+  maxRenewals?: number;
+}
+
+export interface CreateLibraryBookRequest {
+  isbn: string;
+  title: string;
+  author: string;
+  publisher?: string;
+  edition?: string;
+  category: string;
+  description?: string;
+  coverUrl?: string;
+  shelfLocation?: string;
+  copies?: string[];
+}
+
+export type UpdateLibraryBookRequest = Partial<Omit<CreateLibraryBookRequest, 'copies'>>;
 
 export interface LibraryBookingResponse {
   booking: LibraryBooking;

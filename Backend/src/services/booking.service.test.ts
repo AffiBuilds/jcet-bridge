@@ -75,6 +75,7 @@ const bookingRecord = (overrides: Record<string, unknown> = {}) => ({
   renewalCount: 0,
   createdAt: now,
   updatedAt: now,
+  student: { name: 'Student Example', idNumber: '2JH24CS001' },
   bookCopy: {
     id: 'copy123',
     accessionNumber: 'ACC-1',
@@ -138,6 +139,55 @@ describe('booking service', () => {
 
     await expect(createBooking('student123', 'book123', now)).rejects.toMatchObject({
       code: 'COPY_JUST_TAKEN',
+    });
+  });
+
+  test('emits booking details without QR tokens or contact information', async () => {
+    await createBooking('student123', 'book123', now);
+
+    expect(mocks.emitCreated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        studentName: 'Student Example',
+        studentIdNumber: '2JH24CS001',
+        bookTitle: 'Book title',
+        accessionNumber: 'ACC-1',
+      })
+    );
+    const event = mocks.emitCreated.mock.calls[0][0];
+    expect(event).not.toHaveProperty('qrToken');
+    expect(event).not.toHaveProperty('email');
+    expect(event).not.toHaveProperty('phone');
+  });
+
+  test('returns scanned booking details without exposing the QR token', async () => {
+    const booking = await scanBooking('qr-token-secret', now);
+
+    expect(booking).toMatchObject({
+      id: 'booking123',
+      status: BookingStatus.BOOKED,
+      student: { name: 'Student Example', idNumber: '2JH24CS001' },
+      book: { title: 'Book title', accessionNumber: 'ACC-1' },
+    });
+    expect(booking).not.toHaveProperty('qrToken');
+  });
+
+  test('reports an already collected QR as collected', async () => {
+    mocks.transactionClient.booking.findUnique.mockResolvedValue(
+      bookingRecord({ status: BookingStatus.COLLECTED })
+    );
+
+    await expect(scanBooking('qr-token-secret', now)).rejects.toMatchObject({
+      code: 'BOOKING_NOT_BOOKED',
+      message: 'This booking has already been collected.',
+    });
+  });
+
+  test('reports an unknown QR as not found', async () => {
+    mocks.transactionClient.booking.findUnique.mockResolvedValue(null);
+
+    await expect(scanBooking('unknown-token', now)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'Booking not found.',
     });
   });
 

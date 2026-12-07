@@ -50,6 +50,7 @@ describe('library controller', () => {
       renewalCount: 0,
       createdAt: new Date('2026-03-10T06:00:00.000Z'),
       updatedAt: new Date('2026-03-10T06:00:00.000Z'),
+      student: { name: 'Student Example', idNumber: '2JH24CS001' },
       bookCopy: {
         id: 'copy123',
         accessionNumber: 'ACC-1',

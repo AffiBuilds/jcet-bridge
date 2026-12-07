@@ -118,7 +118,7 @@ The API key is backend-only. Required Gemini environment variables are `GEMINI_A
 
 The PostgreSQL/Prisma schema is the source of truth in `prisma/schema.prisma`. It includes users and roles, subjects, attendance, IA scores, assignments/submissions, resources, papers, announcements, document chunks, and library entities. `DocumentChunk.embedding` is `vector(768)` and has an HNSW index. Resources and papers use `ModerationStatus`; the chat query checks this status at retrieval time.
 
-Library APIs are implemented in `src/routes/library.routes.ts` and `src/controllers/library.controller.ts`: students can browse books, book copies, view pickup QR codes, cancel bookings, and renew eligible loans; librarians can scan QR codes, collect and return copies, manage inventory, and update library settings. The in-process worker expires uncollected bookings, marks overdue loans, and dispatches scheduled WhatsApp reminders. The frontend connects to Socket.IO for live student booking updates; a dedicated librarian desk UI remains planned.
+Library APIs are implemented in `src/routes/library.routes.ts` and `src/controllers/library.controller.ts`: students can browse books, book copies, view pickup QR codes, cancel bookings, and renew eligible loans; librarians can scan QR codes, collect and return copies, manage inventory, and update library settings. The librarian-only frontend desk provides live bookings, camera/manual scan flows, catalogue management, and settings. The in-process worker expires uncollected bookings, marks overdue loans, and dispatches scheduled WhatsApp reminders. Socket.IO updates the librarian booking list and the student's collection modal in real time.
 
 The global dashboard search is a frontend aggregation flow, not a new backend endpoint. It queries the existing subject, resource, paper, announcement, assignment, academics, and student library APIs, with role-specific result sources. For the schema, enum, migration, and seed details, see [`../SCHEMA_CHANGES.md`](../SCHEMA_CHANGES.md). Database migrations are separate from application startup.
 
@@ -151,7 +151,7 @@ The browser client defaults to `http://localhost:5000/api`; set `VITE_API_URL` i
 - Chat, resource, and paper operations require a reachable configured database; Gemini chat and PDF transcription require valid Gemini configuration.
 - AI rate-limit counters are process-local and are not a distributed quota mechanism.
 - The calendar ICS service currently adds a fixed IA-2 event date; it is not a live exam schedule.
-- Library backend APIs and the student catalog/booking UI are implemented; the dedicated librarian desk UI is not.
+- The library backend APIs, student catalog/booking UI, and librarian desk UI are implemented; live multi-session acceptance testing remains an operational verification.
 - Library WhatsApp templates require Meta approval before production delivery.
 - Configured request limits have not been presented as load-test results.
 

@@ -227,22 +227,25 @@ export const getBooks = asyncHandler(async (req, res) => {
       include: {
         _count: {
           select: {
-            copies: {
-              where: {
-                isAvailable: true,
-                bookings: { none: { status: { in: ACTIVE_STATUSES } } },
-              },
-            },
+            copies: true,
           },
+        },
+        copies: {
+          where: {
+            isAvailable: true,
+            bookings: { none: { status: { in: ACTIVE_STATUSES } } },
+          },
+          select: { id: true },
         },
       },
     }),
     prisma.book.count({ where }),
   ]);
   res.status(200).json({
-    books: books.map(({ _count, ...book }) => ({
+    books: books.map(({ _count, copies, ...book }) => ({
       ...book,
-      availableCopies: _count.copies,
+      totalCopies: _count.copies,
+      availableCopies: copies.length,
     })),
     pagination: paginatedResponse(page, limit, total),
   });

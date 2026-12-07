@@ -41,6 +41,7 @@ interface LibrarySocketPayload {
   bookId: string;
   bookTitle: string;
   status: BookingStatus;
+  dueDate?: string | null;
 }
 
 function resolveBookCover(book: {
@@ -278,13 +279,7 @@ export const LibraryView: React.FC = () => {
         if (payload.status === 'COLLECTED') {
           setQrState('collected');
           setQrToken(null);
-          void libraryApi.getMyBookings({ limit: 50 }).then((res) => {
-            setBookings(res.bookings);
-            const updated = res.bookings.find((b) => b.id === payload.bookingId);
-            if (updated?.dueDate) {
-              setCollectedDueDate(updated.dueDate);
-            }
-          }).catch(() => {});
+          setCollectedDueDate(payload.dueDate ?? null);
         } else if (payload.status === 'EXPIRED') {
           setQrState('expired');
           setQrToken(null);

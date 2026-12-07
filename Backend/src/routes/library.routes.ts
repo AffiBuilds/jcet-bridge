@@ -25,7 +25,7 @@ export const libraryRouter = Router();
 
 libraryRouter.use(requireAuth);
 
-libraryRouter.get('/books', requireRole([Role.STUDENT]), getBooks);
+libraryRouter.get('/books', requireRole([Role.STUDENT, Role.LIBRARIAN]), getBooks);
 libraryRouter.get('/books/:id', requireRole([Role.STUDENT]), getBookById);
 libraryRouter.post('/bookings', requireRole([Role.STUDENT]), createStudentBooking);
 libraryRouter.get('/bookings/mine', requireRole([Role.STUDENT]), getMyBookings);

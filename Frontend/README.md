@@ -34,6 +34,7 @@ These are public frontend settings. **Never put Gemini credentials, database URL
 - Signed-in dashboard: `/dashboard`
 - Global search results: `/dashboard/search` (opened by submitting the header search)
 - Student pages: `/dashboard/track-record`, `/dashboard/assignments`, `/dashboard/library`
+- Librarian-only workspace: `/dashboard/librarian/bookings`, `/dashboard/librarian/scan`, `/dashboard/librarian/catalogue`, `/dashboard/librarian/settings`
 - Signed-in resource, paper, announcement, settings, and AI pages: `/dashboard/resources`, `/dashboard/papers`, `/dashboard/announcements`, `/dashboard/settings`, `/dashboard/ai`
 - Lecturer-only pages: `/dashboard/resources/upload`, `/dashboard/moderation`
 
@@ -44,6 +45,8 @@ The frontend’s route guards improve navigation but do not replace backend auth
 `src/services/api.ts` is the shared fetch client. It attaches the appropriate bearer token and exposes API groups for authentication, academics, subjects, resources, papers, assignments, moderation, announcements, library, and AI chat. The AI assistant calls `POST /api/ai/chat`; the browser never calls Gemini directly.
 
 `src/services/socket.ts` manages the authenticated `socket.io-client` connection (connecting on login and disconnecting on logout) for real-time library booking updates. `src/components/FilePreviewModal.tsx` provides in-app PDF preview and download for resources, papers, and AI chat citations.
+
+The librarian workspace uses the real library API and Socket.IO booking events. Its camera scanner uses `@zxing/browser`; browser camera access works on `http://localhost` or HTTPS after the user grants permission. Scanned QR values are sent directly to the scan endpoint and are not kept in component state or displayed.
 
 Submitting the header search opens `src/pages/SearchResultsView.tsx`. It aggregates matches from the subject catalog, resources, papers, and announcements, and includes assignments for students/lecturers plus attendance, IA scores, and library books for students. API failures are reported per result source. The query is kept in the URL so results can be reopened in an authenticated session.
 

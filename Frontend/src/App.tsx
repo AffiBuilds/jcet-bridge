@@ -6,7 +6,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import {
   RedirectIfAuthenticated,
   RequireAdmin,
@@ -62,6 +62,36 @@ const LibraryView = lazy(() =>
 const SearchResultsView = lazy(() =>
   import('./pages/SearchResultsView').then((m) => ({ default: m.SearchResultsView }))
 );
+const LibrarianWorkspaceLayout = lazy(() =>
+  import('./pages/LibrarianWorkspaceLayout').then((m) => ({
+    default: m.LibrarianWorkspaceLayout,
+  }))
+);
+const LibrarianBookingsView = lazy(() =>
+  import('./pages/LibrarianBookingsView').then((m) => ({ default: m.LibrarianBookingsView }))
+);
+const LibrarianScanView = lazy(() =>
+  import('./pages/LibrarianScanView').then((m) => ({ default: m.LibrarianScanView }))
+);
+const LibrarianCatalogueView = lazy(() =>
+  import('./pages/LibrarianCatalogueView').then((m) => ({
+    default: m.LibrarianCatalogueView,
+  }))
+);
+const LibrarianSettingsView = lazy(() =>
+  import('./pages/LibrarianSettingsView').then((m) => ({
+    default: m.LibrarianSettingsView,
+  }))
+);
+
+const DashboardIndex: React.FC = () => {
+  const { user } = useAuth();
+  return user?.role === 'LIBRARIAN' ? (
+    <Navigate to="/dashboard/librarian/bookings" replace />
+  ) : (
+    <DashboardHome />
+  );
+};
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-[#F8F7FB] dark:bg-neutral-950">
@@ -115,7 +145,7 @@ export default function App() {
                   </RequireAuth>
                 }
               >
-                <Route index element={<DashboardHome />} />
+                <Route index element={<DashboardIndex />} />
                 <Route path="search" element={<SearchResultsView />} />
                 <Route
                   path="track-record"
@@ -162,6 +192,20 @@ export default function App() {
                     </RequireRole>
                   }
                 />
+                <Route
+                  path="librarian"
+                  element={
+                    <RequireRole roles={['LIBRARIAN']}>
+                      <LibrarianWorkspaceLayout />
+                    </RequireRole>
+                  }
+                >
+                  <Route index element={<Navigate to="bookings" replace />} />
+                  <Route path="bookings" element={<LibrarianBookingsView />} />
+                  <Route path="scan" element={<LibrarianScanView />} />
+                  <Route path="catalogue" element={<LibrarianCatalogueView />} />
+                  <Route path="settings" element={<LibrarianSettingsView />} />
+                </Route>
               </Route>
 
               {/* Catch-all route */}

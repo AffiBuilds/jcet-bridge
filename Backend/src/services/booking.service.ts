@@ -31,6 +31,7 @@ const BOOKING_SELECT = {
   renewalCount: true,
   createdAt: true,
   updatedAt: true,
+  student: { select: { name: true, idNumber: true } },
   bookCopy: {
     select: {
       id: true,
@@ -91,9 +92,19 @@ function eventFor(booking: BookingRow) {
   return {
     bookingId: booking.id,
     studentId: booking.studentId,
+    studentName: booking.student.name,
+    studentIdNumber: booking.student.idNumber,
     bookId: booking.bookCopy.book.id,
     bookTitle: booking.bookCopy.book.title,
+    accessionNumber: booking.bookCopy.accessionNumber,
     status: booking.status,
+    pickupDeadline: booking.pickupDeadline.toISOString(),
+    qrExpiresAt: booking.qrExpiresAt.toISOString(),
+    collectedAt: booking.collectedAt?.toISOString() ?? null,
+    dueDate: booking.dueDate?.toISOString() ?? null,
+    returnedAt: booking.returnedAt?.toISOString() ?? null,
+    renewalCount: booking.renewalCount,
+    createdAt: booking.createdAt.toISOString(),
   };
 }
 
@@ -348,10 +359,15 @@ export async function scanBooking(
       where: { qrToken: token },
       select: {
         ...BOOKING_SELECT,
-        student: { select: { name: true, idNumber: true } },
       },
     });
     if (!booking) throw new BookingServiceError('NOT_FOUND', 'Booking not found.');
+    if (booking.status === BookingStatus.COLLECTED) {
+      return { kind: 'collected' as const, booking };
+    }
+    if (booking.status === BookingStatus.EXPIRED) {
+      return { kind: 'expired' as const, booking };
+    }
     if (booking.status !== BookingStatus.BOOKED) {
       return { kind: 'gone' as const, booking };
     }
@@ -363,8 +379,16 @@ export async function scanBooking(
   });
 
   if (result.kind === 'expired') {
-    emitLibraryBookingUpdated({ ...eventFor(result.booking), status: BookingStatus.EXPIRED });
+    if (result.booking.status === BookingStatus.BOOKED) {
+      emitLibraryBookingUpdated({ ...eventFor(result.booking), status: BookingStatus.EXPIRED });
+    }
     throw new BookingServiceError('BOOKING_EXPIRED', 'The pickup window has expired.');
+  }
+  if (result.kind === 'collected') {
+    throw new BookingServiceError(
+      'BOOKING_NOT_BOOKED',
+      'This booking has already been collected.'
+    );
   }
   if (result.kind !== 'booking') {
     throw new BookingServiceError('BOOKING_GONE', 'This booking is expired or no longer active.');

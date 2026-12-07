@@ -7,7 +7,7 @@ JCET-Bridge is a web portal for academic resources, assignment workflows, attend
 - **Authentication and roles:** Student, lecturer, librarian, and isolated administrator sessions.
 - **Student workflows:** View attendance and IA scores, browse/preview/download resources and papers, submit assignments, reserve library books with pickup QR codes and live Socket.IO status updates, use announcements, and ask questions against approved documents.
 - **Lecturer workflows:** Create assignments and announcements, upload resources and papers, and moderate student-uploaded papers.
-- **Librarian workflows:** Register immediately using the librarian access code; backend APIs support QR scanning, book collection/return, inventory, and library settings (dedicated librarian desk frontend UI is planned next).
+- **Librarian workflows:** Register immediately using the librarian access code; the librarian-only desk provides live bookings, QR scanning, collection/returns, catalogue and copy management, and library settings.
 - **Dashboard search:** Search subjects, resources, papers, announcements, assignments, and (for students) attendance, IA scores, and library books from the header search. Matching results open at `/dashboard/search`.
 - **Library catalog:** Seeded featured books include cover images served from `Frontend/public/books/`; other books can continue to use the frontend's fallback covers.
 - **Administrator workflows:** Approve/reject pending lecturer accounts and provision an administrator through the backend CLI.
@@ -20,7 +20,7 @@ JCET-Bridge is a web portal for academic resources, assignment workflows, attend
 
 1. A visitor opens the landing page and can sign in or register at `/login` or `/signup`.
 2. Students are approved at registration. Lecturer registration requires the staff signup code and administrator approval; librarian registration requires the librarian signup code and logs in immediately. Administrators sign in separately at `/admin/login`.
-3. Signed-in users enter `/dashboard`. The sidebar exposes role-appropriate academic pages; the header search opens an aggregated results page when submitted.
+3. Signed-in users enter `/dashboard`. Students and lecturers see their role-appropriate pages; librarians are directed to Bookings and see only Bookings, Scan, Catalogue, and Library Settings.
 4. Lecturers upload resources, create assignments/announcements, and review pending papers. Student paper uploads remain pending until lecturer moderation.
 5. Approved documents are queued by their approved status and missing chunks. Run `npm run ingest:documents` manually from `Backend/` to process them; request handlers do not call Gemini for ingestion.
 6. The AI assistant posts to `POST /api/ai/chat`. It only answers from retrieved approved chunks and includes subject/page/file sources.
@@ -61,6 +61,10 @@ flowchart LR
 | `/dashboard/search` | Signed-in user | Search results across dashboard content; some result types depend on role |
 | `/dashboard/track-record` | Student | Attendance and IA scores |
 | `/dashboard/library` | Student | Browse books, reserve copies, pickup QR codes, and renewals |
+| `/dashboard/librarian/bookings` | Librarian | Live booking list, search, collection confirmation, and returns |
+| `/dashboard/librarian/scan` | Librarian | Camera QR scanner and manual USN booking lookup |
+| `/dashboard/librarian/catalogue` | Librarian | Add/edit books, manage accession numbers, and view copy counts |
+| `/dashboard/librarian/settings` | Librarian | Configure loan, pickup, booking, reminder, and renewal rules |
 | `/dashboard/resources` | Signed-in user | Browse, preview, and download approved resources |
 | `/dashboard/papers` | Signed-in user | Browse and upload papers |
 | `/dashboard/assignments` | Student or lecturer | View assignments, create (lecturer), submit (student) |
@@ -92,7 +96,9 @@ All endpoints are mounted under `/api`. Except for health, registration, login, 
 | `GET` | `/moderation/pending` | Lecturer: pending resources and papers |
 | `POST` | `/moderation/:kind/:id/approve`, `/moderation/:kind/:id/reject` | Lecturer: review resource/paper |
 | `GET` | `/calendar/sync-link`, `/calendar/export-ics` | Signed-in calendar utilities |
-| `GET`, `POST` | `/library/books`, `/library/bookings`, `/library/bookings/:id/*` | Student catalog, booking, QR, cancel, renew; librarian scan/collect/return/manage |
+| `GET` | `/library/books` | Student and librarian catalog, including total and available copy counts |
+| `POST`, `GET` | `/library/bookings*` | Student booking, booking list, QR, cancel, and renew; librarian booking list |
+| `POST`, `PATCH` | `/library/scan`, `/library/bookings/:id/*`, `/library/books*`, `/library/settings` | Librarian scan, collect/return, catalogue and copy management, and settings |
 | `POST` | `/ai/chat` | Signed-in Gemini RAG chat |
 
 ### AI chat example
