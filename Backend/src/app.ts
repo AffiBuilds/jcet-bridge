@@ -19,7 +19,6 @@ import {
   generalTrafficLimiter,
   performanceTimingMiddleware,
 } from './middleware/traffic.middleware.js';
-import { expirePendingBookings } from './services/booking.service.js';
 
 // 1. Create HTTP & Express instances
 const app = express();
@@ -27,13 +26,6 @@ const server = http.createServer(app);
 
 // 2. Initialize Real-Time WebSocket Server (Socket.io)
 initSocket(server);
-
-const bookingExpiryTimer = setInterval(() => {
-  void expirePendingBookings().catch(() => {
-    console.error('Library booking expiry sweep failed.');
-  });
-}, 60 * 1000);
-bookingExpiryTimer.unref();
 
 // 3. High-Concurrency Security & Performance Middleware
 // Helmet sets HTTP security headers to prevent web exploits during traffic surges
