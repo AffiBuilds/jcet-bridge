@@ -22,6 +22,10 @@ The existing `DocumentChunk` model is used by the Gemini RAG pipeline. Its `vect
 
 See [`Backend/ARCHITECTURE_AND_PLAN.md`](Backend/ARCHITECTURE_AND_PLAN.md) for chunking, ingestion, retrieval, and API behavior. The full project workflow is documented in [`README.md`](README.md).
 
+### Recent application updates (December 7, 2026)
+
+The global dashboard search, theme refinements, and featured library book covers are application/seed updates and do not require Prisma schema or migration changes. The seed script assigns local cover paths to the featured books; the corresponding image assets live in `Frontend/public/books/`. Search combines existing API data and does not add a search table or endpoint.
+
 ---
 
 ## 2. Enums (11 Enums)
@@ -69,7 +73,7 @@ Removed legacy enums/models: `Scheme`, `Trend`, `ReminderChannel`, `IaPaper`, `I
 - **Admin Provisioning (`Backend/scripts/create-admin.ts`)**:
   - Run via `npm run admin:create` with `ADMIN_ID`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (>= 12 chars) in env.
 - **Idempotent Seed (`Backend/prisma/seed.ts`)**:
-  - Run via `npm run db:seed` with `SEED_DEFAULT_PASSWORD` in env. Upserts 2 lecturers (`isApproved: false`), 1 librarian (`isApproved: true`), 5 students (`2JH24CS001`–`005`), subjects, 10 books with copies, sample resource/paper/announcement/assignment, attendance/IA scores, `LibrarySettings`, and `InternalMarksConfig`. Never creates or modifies `ADMIN` accounts.
+  - Run via `npm run db:seed` with `SEED_DEFAULT_PASSWORD` in env. Upserts 2 approved lecturers, 1 approved librarian, 5 approved students (`2JH24CS001`–`005`), subjects, 10 books with copies (including two featured books with local cover paths), sample resource/paper/announcement/assignment, attendance/IA scores, `LibrarySettings`, and `InternalMarksConfig`. Never creates or modifies `ADMIN` accounts.
 - **Marks Calculator & Tests (`Backend/src/services/marks.service.ts`, `marks.service.test.ts`)**:
   - Pure `calculateInternals(ia1, ia2, config)` is covered by the Vitest suite.
 - **TypeScript Config (`Backend/tsconfig.json`, `Backend/tsconfig.build.json`)**:

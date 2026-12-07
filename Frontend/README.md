@@ -1,6 +1,6 @@
 # JCET-Bridge Frontend
 
-The frontend is a React 19, TypeScript, Vite, Tailwind CSS application. It contains the public landing page, user authentication screens, role-protected academic dashboards, lecturer resource/moderation workflows, and the Gemini RAG chat UI.
+The frontend is a React 19, TypeScript, Vite, Tailwind CSS application. It contains the public landing page, user authentication screens, role-protected academic dashboards, lecturer resource/moderation workflows, the Gemini RAG chat UI, and light/dark themes.
 
 ## Requirements
 
@@ -32,6 +32,7 @@ These are public frontend settings. **Never put Gemini credentials, database URL
 - Public: `/`, `/login`, `/signup`
 - Separate administrator login and dashboard: `/admin/login`, `/admin`
 - Signed-in dashboard: `/dashboard`
+- Global search results: `/dashboard/search` (opened by submitting the header search)
 - Student pages: `/dashboard/track-record`, `/dashboard/assignments`, `/dashboard/library`
 - Signed-in resource, paper, announcement, settings, and AI pages: `/dashboard/resources`, `/dashboard/papers`, `/dashboard/announcements`, `/dashboard/settings`, `/dashboard/ai`
 - Lecturer-only pages: `/dashboard/resources/upload`, `/dashboard/moderation`
@@ -44,7 +45,9 @@ The frontend’s route guards improve navigation but do not replace backend auth
 
 `src/services/socket.ts` manages the authenticated `socket.io-client` connection (connecting on login and disconnecting on logout) for real-time library booking updates. `src/components/FilePreviewModal.tsx` provides in-app PDF preview and download for resources, papers, and AI chat citations.
 
-Page-level API calls power the dashboard attendance/IA summaries, resources, paper upload/listing, assignments and submissions, announcements, lecturer moderation, subject selectors, student library reservations/QR codes, and AI assistant.
+Submitting the header search opens `src/pages/SearchResultsView.tsx`. It aggregates matches from the subject catalog, resources, papers, and announcements, and includes assignments for students/lecturers plus attendance, IA scores, and library books for students. API failures are reported per result source. The query is kept in the URL so results can be reopened in an authenticated session.
+
+Page-level API calls power the dashboard attendance/IA summaries, resources, paper upload/listing, assignments and submissions, announcements, lecturer moderation, subject selectors, student library reservations/QR codes, and AI assistant. Seeded featured library books use the cover images in `public/books/`; the library view provides fallback covers for other catalog entries.
 
 See the root [project README](../README.md) for user workflows, API examples, and backend setup.
 
