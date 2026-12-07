@@ -59,6 +59,9 @@ const AiAssistantView = lazy(() =>
 const LibraryView = lazy(() =>
   import('./pages/LibraryView').then((m) => ({ default: m.LibraryView }))
 );
+const SearchResultsView = lazy(() =>
+  import('./pages/SearchResultsView').then((m) => ({ default: m.SearchResultsView }))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-[#F8F7FB] dark:bg-neutral-950">
@@ -113,6 +116,7 @@ export default function App() {
                 }
               >
                 <Route index element={<DashboardHome />} />
+                <Route path="search" element={<SearchResultsView />} />
                 <Route
                   path="track-record"
                   element={
