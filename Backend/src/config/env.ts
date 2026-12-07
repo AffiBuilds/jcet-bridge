@@ -91,6 +91,38 @@ if (
   throw new Error('FATAL: GEMINI_RAG_SIMILARITY_THRESHOLD must be between 0 and 1.');
 }
 
+const whatsappEnabled = process.env.WHATSAPP_ENABLED?.trim().toLowerCase() === 'true';
+const whatsappBookingConfirmationEnabled =
+  process.env.WHATSAPP_BOOKING_CONFIRMATION_ENABLED?.trim().toLowerCase() === 'true';
+const whatsappAccessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || '';
+const whatsappPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || '';
+const whatsappGraphVersion = process.env.WHATSAPP_GRAPH_VERSION?.trim() || '';
+const whatsappTemplateLanguage = process.env.WHATSAPP_TEMPLATE_LANGUAGE?.trim() || 'en';
+const whatsappDefaultCountryCode =
+  process.env.WHATSAPP_DEFAULT_COUNTRY_CODE?.trim().replace(/^\+/, '') || '91';
+const parsedReminderWorkerIntervalSeconds = process.env.REMINDER_WORKER_INTERVAL_SECONDS
+  ? Number(process.env.REMINDER_WORKER_INTERVAL_SECONDS)
+  : 60;
+
+if (whatsappEnabled) {
+  if (!whatsappAccessToken) {
+    throw new Error('FATAL: WHATSAPP_ACCESS_TOKEN environment variable is required when WHATSAPP_ENABLED is true.');
+  }
+  if (!whatsappPhoneNumberId) {
+    throw new Error('FATAL: WHATSAPP_PHONE_NUMBER_ID environment variable is required when WHATSAPP_ENABLED is true.');
+  }
+  if (!whatsappGraphVersion) {
+    throw new Error('FATAL: WHATSAPP_GRAPH_VERSION environment variable is required when WHATSAPP_ENABLED is true.');
+  }
+}
+
+if (
+  !Number.isInteger(parsedReminderWorkerIntervalSeconds) ||
+  parsedReminderWorkerIntervalSeconds <= 0
+) {
+  throw new Error('FATAL: REMINDER_WORKER_INTERVAL_SECONDS must be a positive integer.');
+}
+
 export const ENV = {
   PORT: process.env.PORT ? parseInt(process.env.PORT, 10) : 5000,
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -115,4 +147,12 @@ export const ENV = {
   // PLACEHOLDER: real faculty/librarian ID formats to be confirmed with administration
   LECTURER_ID_REGEX: process.env.LECTURER_ID_REGEX || '^JCET-FAC-\\d{3}$',
   LIBRARIAN_ID_REGEX: process.env.LIBRARIAN_ID_REGEX || '^JCET-LIB-\\d{3}$',
+  WHATSAPP_ENABLED: whatsappEnabled,
+  WHATSAPP_BOOKING_CONFIRMATION_ENABLED: whatsappBookingConfirmationEnabled,
+  WHATSAPP_ACCESS_TOKEN: whatsappAccessToken,
+  WHATSAPP_PHONE_NUMBER_ID: whatsappPhoneNumberId,
+  WHATSAPP_GRAPH_VERSION: whatsappGraphVersion,
+  WHATSAPP_TEMPLATE_LANGUAGE: whatsappTemplateLanguage,
+  WHATSAPP_DEFAULT_COUNTRY_CODE: whatsappDefaultCountryCode,
+  REMINDER_WORKER_INTERVAL_SECONDS: parsedReminderWorkerIntervalSeconds,
 };

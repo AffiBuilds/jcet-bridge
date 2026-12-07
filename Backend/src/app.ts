@@ -13,6 +13,7 @@ import compression from 'compression';
 
 import { ENV } from './config/env.js';
 import { initSocket } from './config/socket.js';
+import { startLibraryWorker } from './jobs/library.worker.js';
 import { rootApiRouter } from './routes/index.js';
 import {
   generalTrafficLimiter,
@@ -104,6 +105,7 @@ server.listen(PORT, () => {
   console.log(`📡 [Socket.io] Ready for real-time announcements & alerts`);
   console.log(`🩺 [Health Check] Visit http://localhost:${PORT}/api/health`);
   console.log(`⚡ [Traffic Management] Optimized for 3,000+ simultaneous user sign-ins`);
+  startLibraryWorker();
 });
 
 export { app, server };

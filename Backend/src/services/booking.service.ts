@@ -4,6 +4,13 @@ import { prisma } from '../config/db.js';
 import { dueDateFromToday, extendDueDate } from './library-dates.js';
 import { emitLibraryBookingCreated, emitLibraryBookingUpdated } from './library.events.js';
 import { getLibrarySettings } from './library-settings.service.js';
+import {
+  deletePendingRemindersForBooking,
+  scheduleBookingConfirmationReminder,
+  scheduleCollectionReminders,
+  scheduleFutureDueReminders,
+} from './reminder-scheduler.service.js';
+import { triggerDueRemindersNonBlocking } from './reminder-dispatcher.service.js';
 
 const ACTIVE_BOOKING_STATUSES = [
   BookingStatus.BOOKED,
@@ -109,6 +116,7 @@ async function expireBooking(
     where: { id: booking.bookCopyId },
     data: { isAvailable: true },
   });
+  await deletePendingRemindersForBooking(transaction, booking.id);
   return true;
 }
 
@@ -206,7 +214,7 @@ export async function createBooking(
         const pickupDeadline = new Date(
           now.getTime() + settings.pickupWindowHours * 60 * 60 * 1000
         );
-        return transaction.booking.create({
+        const createdBooking = await transaction.booking.create({
           data: {
             studentId,
             bookCopyId: copy.id,
@@ -217,6 +225,12 @@ export async function createBooking(
           },
           select: BOOKING_SELECT,
         });
+        await scheduleBookingConfirmationReminder(transaction, {
+          bookingId: createdBooking.id,
+          studentId,
+          now,
+        });
+        return createdBooking;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
@@ -233,6 +247,7 @@ export async function createBooking(
   }
 
   emitLibraryBookingCreated(eventFor(booking));
+  triggerDueRemindersNonBlocking();
   return booking;
 }
 
@@ -266,6 +281,7 @@ export async function cancelBooking(
       where: { id: booking.bookCopyId },
       data: { isAvailable: true },
     });
+    await deletePendingRemindersForBooking(transaction, bookingId);
     return {
       kind: 'updated' as const,
       booking: { ...booking, status: BookingStatus.CANCELLED },
@@ -407,6 +423,13 @@ export async function collectBooking(
     if (collected.count !== 1) {
       return { kind: 'changed' as const, booking };
     }
+    await scheduleCollectionReminders(transaction, {
+      bookingId,
+      studentId: booking.studentId,
+      dueDate,
+      reminderDaysBeforeDue: settings.reminderDaysBeforeDue,
+      now,
+    });
     return {
       kind: 'updated' as const,
       booking: {
@@ -426,6 +449,7 @@ export async function collectBooking(
     throw new BookingServiceError('BOOKING_CONFLICT', 'Booking was updated by another request.');
   }
   emitLibraryBookingUpdated(eventFor(result.booking));
+  triggerDueRemindersNonBlocking();
   return result.booking;
 }
 
@@ -468,6 +492,7 @@ export async function returnBooking(
       where: { id: current.bookCopyId },
       data: { isAvailable: true },
     });
+    await deletePendingRemindersForBooking(transaction, bookingId);
     return {
       ...current,
       status: BookingStatus.RETURNED,
@@ -519,6 +544,14 @@ export async function renewBooking(
     if (renewed.count !== 1) {
       throw new BookingServiceError('BOOKING_CONFLICT', 'Booking was updated by another request.');
     }
+    await deletePendingRemindersForBooking(transaction, bookingId);
+    await scheduleFutureDueReminders(transaction, {
+      bookingId,
+      studentId,
+      dueDate,
+      reminderDaysBeforeDue: settings.reminderDaysBeforeDue,
+      now,
+    });
     return {
       ...current,
       dueDate,
@@ -556,4 +589,40 @@ export async function expirePendingBookings(now = new Date()): Promise<number> {
     emitLibraryBookingUpdated(eventFor(booking));
   }
   return expiredBookings.length;
+}
+
+export async function markOverdueBookings(now = new Date()): Promise<number> {
+  const overdueBookings = await prisma.$transaction(async (transaction) => {
+    const candidates = await transaction.booking.findMany({
+      where: {
+        status: BookingStatus.COLLECTED,
+        dueDate: { lt: now },
+      },
+      orderBy: { dueDate: 'asc' },
+      take: 100,
+      select: BOOKING_SELECT,
+    });
+    const updated: BookingRow[] = [];
+
+    for (const booking of candidates) {
+      const res = await transaction.booking.updateMany({
+        where: {
+          id: booking.id,
+          status: BookingStatus.COLLECTED,
+          dueDate: { lt: now },
+        },
+        data: { status: BookingStatus.OVERDUE },
+      });
+      if (res.count === 1) {
+        updated.push({ ...booking, status: BookingStatus.OVERDUE });
+      }
+    }
+
+    return updated;
+  });
+
+  for (const booking of overdueBookings) {
+    emitLibraryBookingUpdated(eventFor(booking));
+  }
+  return overdueBookings.length;
 }

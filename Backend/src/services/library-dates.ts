@@ -48,3 +48,28 @@ export function dueDateFromToday(now: Date, loanDays: number): Date {
 export function extendDueDate(currentDueDate: Date, loanDays: number): Date {
   return dueDateAfterDays(currentDueDate, loanDays);
 }
+
+/**
+ * Returns 09:00:00.000 IST (03:30:00.000 UTC) on the IST calendar date
+ * offset by `offsetDays` from `baseDate`.
+ */
+export function istNineAmAfterDays(baseDate: Date, offsetDays: number): Date {
+  if (!Number.isInteger(offsetDays)) {
+    throw new RangeError('offsetDays must be an integer.');
+  }
+
+  const { year, month, day } = getLocalDateParts(baseDate);
+  const targetDate = new Date(Date.UTC(year, month - 1, day + offsetDays));
+
+  return new Date(
+    Date.UTC(
+      targetDate.getUTCFullYear(),
+      targetDate.getUTCMonth(),
+      targetDate.getUTCDate(),
+      3,
+      30,
+      0,
+      0
+    )
+  );
+}
