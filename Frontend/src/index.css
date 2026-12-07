@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @layer base {
   :root {
@@ -64,6 +65,27 @@
       animation: none;
     }
   }
+
+  /* Hide native browser password reveal and search cancel icons so custom icons do not duplicate */
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-clear {
+    display: none;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  input[type="search"]::-ms-clear {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 /* ==========================================================================
@@ -91,7 +113,10 @@ html.dark .bg-\[\#F8F7FB\]\/80,
 html.dark .bg-\[\#F8F7FB\]\/70,
 html.dark .bg-\[\#F8F7FB\]\/60,
 html.dark .bg-\[\#F8F7FB\]\/50,
-html.dark .bg-\[\#F8F7FB\]\/40 {
+html.dark .bg-\[\#F8F7FB\]\/40,
+html.dark .bg-\[\#F1ECF8\],
+html.dark .bg-neutral-50,
+html.dark .bg-neutral-100 {
   background-color: #13121C !important;
 }
 
@@ -123,6 +148,7 @@ html.dark .border-\[\#E8DDF5\],
 html.dark .border-\[\#E8DDF5\]\/80,
 html.dark .border-\[\#E8DDF5\]\/70,
 html.dark .border-\[\#E8DDF5\]\/60,
+html.dark .border-\[\#C8B4E8\],
 html.dark .border-\[\#d6c4eb\],
 html.dark .border-neutral-100,
 html.dark .border-neutral-200,
@@ -187,6 +213,50 @@ html.dark .bg-\[\#F8E7A9\] * {
   color: #F8E7A9 !important;
 }
 
+/* --- Semantic Alerts & Status Surfaces in Dark Mode --- */
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/50 {
+  background-color: rgba(127, 29, 29, 0.25) !important;
+}
+html.dark .border-rose-200,
+html.dark .border-rose-300 {
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-900 {
+  color: #FDA4AF !important;
+}
+html.dark .hover\:bg-rose-50:hover {
+  background-color: rgba(127, 29, 29, 0.35) !important;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 78, 59, 0.3) !important;
+}
+html.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+html.dark .text-emerald-900,
+html.dark .text-emerald-950 {
+  color: #A7F3D0 !important;
+}
+
+html.dark .bg-amber-50 {
+  background-color: rgba(120, 53, 15, 0.3) !important;
+}
+html.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+html.dark .text-amber-900,
+html.dark .text-amber-950 {
+  color: #FDE68A !important;
+}
+
+html.dark .bg-\[\#9D6EE4\] {
+  background-color: #4A2E73 !important;
+}
+
 /* --- Primary Lavender Buttons --- */
 html.dark .bg-\[\#C8B4E8\] {
   background-color: #C8B4E8 !important;
@@ -204,10 +274,7 @@ html.dark .hover\:bg-\[\#b89fe0\]:hover {
 }
 
 /* --- Inputs, Selects & Form Controls --- */
-html.dark input[type="text"],
-html.dark input[type="password"],
-html.dark input[type="email"],
-html.dark input[type="search"],
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 html.dark select,
 html.dark textarea {
   background-color: #262438 !important;

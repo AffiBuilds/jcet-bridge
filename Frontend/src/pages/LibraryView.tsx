@@ -98,7 +98,7 @@ const BookCover: React.FC<{
 
   if (compact) {
     return (
-      <div className="h-20 w-14 shrink-0 rounded-md border border-[#C8B4E8] bg-gradient-to-br from-[#F3ECFC] to-[#E2D4F4] p-1.5 flex flex-col justify-between shadow-xs">
+      <div className="h-20 w-14 shrink-0 rounded-md border border-[#C8B4E8] bg-gradient-to-br from-[#F3ECFC] to-[#E2D4F4] dark:from-[#26213B] dark:to-[#33294D] p-1.5 flex flex-col justify-between shadow-xs">
         <span className="text-[8px] font-bold uppercase tracking-wider text-[#5D3A8E] line-clamp-1">
           {category || 'Book'}
         </span>
@@ -110,7 +110,7 @@ const BookCover: React.FC<{
   }
 
   return (
-    <div className="relative h-full w-36 rounded-r-lg rounded-l-xs border border-[#C8B4E8] bg-gradient-to-br from-white via-[#F8F7FB] to-[#E8DDF5] p-3.5 shadow-md flex flex-col justify-between transition-transform duration-200 group-hover:scale-[1.03]">
+    <div className="relative h-full w-36 rounded-r-lg rounded-l-xs border border-[#C8B4E8] bg-gradient-to-br from-white via-[#F8F7FB] to-[#E8DDF5] dark:from-[#262438] dark:via-[#1E1D2B] dark:to-[#2F2646] p-3.5 shadow-md flex flex-col justify-between transition-transform duration-200 group-hover:scale-[1.03]">
       <div className="absolute inset-y-0 left-0 w-2 rounded-l-xs bg-[#7C51B0]/80" />
       <div className="pl-2 space-y-1.5">
         <span className="inline-block rounded bg-[#E8DDF5] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#4A2E73]">
@@ -509,7 +509,7 @@ export const LibraryView: React.FC = () => {
                     className="!p-0 overflow-hidden flex flex-col justify-between group hover:border-[#C8B4E8] hover:shadow-md transition-all"
                   >
                     <div>
-                      <div className="relative h-56 bg-gradient-to-b from-[#F8F7FB] to-[#F1ECF8] border-b border-[#E8DDF5] p-4 flex items-center justify-center">
+                      <div className="relative h-56 bg-gradient-to-b from-[#F8F7FB] to-[#F1ECF8] dark:from-[#171624] dark:to-[#221F33] border-b border-[#E8DDF5] p-4 flex items-center justify-center">
                         <BookCover
                           title={book.title}
                           author={book.author}

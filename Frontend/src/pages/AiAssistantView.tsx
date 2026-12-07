@@ -382,7 +382,7 @@ export const AiAssistantView: React.FC = () => {
             <div ref={endRef} />
           </div>
 
-          <div className="pt-3 sticky bottom-0 bg-gradient-to-t from-[#F8F7FB] via-[#F8F7FB]/90 to-transparent">
+          <div className="pt-3 sticky bottom-0 bg-gradient-to-t from-[#F8F7FB] via-[#F8F7FB]/90 dark:from-[#13121C] dark:via-[#13121C]/90 to-transparent">
             {renderInputBar(false)}
           </div>
         </>

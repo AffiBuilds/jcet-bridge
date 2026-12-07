@@ -161,7 +161,7 @@ export const DashboardHome: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-3xl border border-[#E8DDF5] bg-gradient-to-br from-white via-[#F8F7FB] to-[#E8DDF5] p-5 shadow-xs sm:p-7">
+      <section className="overflow-hidden rounded-3xl border border-[#E8DDF5] bg-gradient-to-br from-white via-[#F8F7FB] to-[#E8DDF5] dark:from-[#1E1D2B] dark:via-[#1B1929] dark:to-[#2C2344] p-5 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="flex min-w-0 items-center gap-4">
             <img
