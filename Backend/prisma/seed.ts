@@ -217,16 +217,40 @@ async function main() {
   }
 
   // ---------- Books & Copies ----------
+  const featuredBooks = [
+    {
+      title: 'Automate the Boring Stuff with Python (2nd Edition)',
+      author: 'Al Sweigart',
+      category: 'PROGRAMMING',
+      coverUrl: '/books/automate-boring-stuff-python.jpg',
+    },
+    {
+      title: 'Artificial Intelligence and Machine Learning (CS 3491)',
+      author: 'B. Sundaresan, R. Nithin Kumar',
+      category: 'AI & ML',
+      coverUrl: '/books/ai-machine-learning-cs3491.jpg',
+    },
+  ];
+
   for (let i = 1; i <= 10; i++) {
     const isbn = `978-0-${i.toString().padStart(3, '0')}-00000-${i}`;
+    const featured = featuredBooks[i - 1];
     const book = await prisma.book.upsert({
       where: { isbn },
-      update: {},
+      update: featured
+        ? {
+            title: featured.title,
+            author: featured.author,
+            category: featured.category,
+            coverUrl: featured.coverUrl,
+          }
+        : {},
       create: {
         isbn,
-        title: `Book Title ${i}`,
-        author: `Author ${i}`,
-        category: 'GENERAL',
+        title: featured ? featured.title : `Book Title ${i}`,
+        author: featured ? featured.author : `Author ${i}`,
+        category: featured ? featured.category : 'GENERAL',
+        coverUrl: featured ? featured.coverUrl : null,
       },
     });
     const copiesCount = 2 + (i % 2);

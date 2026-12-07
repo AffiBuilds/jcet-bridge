@@ -43,6 +43,92 @@ interface LibrarySocketPayload {
   status: BookingStatus;
 }
 
+function resolveBookCover(book: {
+  title: string;
+  isbn?: string | null;
+  coverUrl?: string | null;
+}): string | null {
+  if (book.coverUrl) return book.coverUrl;
+  const normalized = book.title.trim().toLowerCase();
+  const isbn = (book.isbn || '').trim();
+  if (
+    normalized.includes('automate') ||
+    normalized.includes('python') ||
+    normalized === 'book title 1' ||
+    isbn === '978-0-001-00000-1'
+  ) {
+    return '/books/automate-boring-stuff-python.jpg';
+  }
+  if (
+    normalized.includes('artificial intelligence') ||
+    normalized.includes('machine learning') ||
+    normalized.includes('cs 3491') ||
+    normalized === 'book title 2' ||
+    isbn === '978-0-002-00000-2'
+  ) {
+    return '/books/ai-machine-learning-cs3491.jpg';
+  }
+  return null;
+}
+
+const BookCover: React.FC<{
+  title: string;
+  author?: string | null;
+  category?: string | null;
+  coverSrc: string | null;
+  compact?: boolean;
+}> = ({ title, author, category, coverSrc, compact = false }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (coverSrc && !imgFailed) {
+    return (
+      <img
+        src={coverSrc}
+        alt={`${title} book cover`}
+        loading="lazy"
+        onError={() => setImgFailed(true)}
+        className={
+          compact
+            ? 'h-20 w-14 shrink-0 rounded-md object-cover border border-[#E8DDF5] shadow-xs bg-white'
+            : 'h-full w-auto max-w-full rounded-md object-contain shadow-md transition-transform duration-200 group-hover:scale-[1.03]'
+        }
+      />
+    );
+  }
+
+  if (compact) {
+    return (
+      <div className="h-20 w-14 shrink-0 rounded-md border border-[#C8B4E8] bg-gradient-to-br from-[#F3ECFC] to-[#E2D4F4] p-1.5 flex flex-col justify-between shadow-xs">
+        <span className="text-[8px] font-bold uppercase tracking-wider text-[#5D3A8E] line-clamp-1">
+          {category || 'Book'}
+        </span>
+        <span className="text-[9px] font-extrabold leading-tight text-[#252532] line-clamp-3">
+          {title}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-36 rounded-r-lg rounded-l-xs border border-[#C8B4E8] bg-gradient-to-br from-white via-[#F8F7FB] to-[#E8DDF5] p-3.5 shadow-md flex flex-col justify-between transition-transform duration-200 group-hover:scale-[1.03]">
+      <div className="absolute inset-y-0 left-0 w-2 rounded-l-xs bg-[#7C51B0]/80" />
+      <div className="pl-2 space-y-1.5">
+        <span className="inline-block rounded bg-[#E8DDF5] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#4A2E73]">
+          {category || 'Library'}
+        </span>
+        <p className="text-xs font-extrabold leading-snug text-[#252532] line-clamp-4">
+          {title}
+        </p>
+      </div>
+      {author && (
+        <p className="pl-2 text-[10px] font-medium text-neutral-600 line-clamp-1">
+          {author}
+        </p>
+      )}
+    </div>
+  );
+};
+
 function statusPillProps(status: BookingStatus): {
   label: string;
   tone: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
@@ -399,11 +485,11 @@ export const LibraryView: React.FC = () => {
           </Card>
 
           {booksLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Skeleton className="h-40 w-full rounded-2xl" />
-              <Skeleton className="h-40 w-full rounded-2xl" />
-              <Skeleton className="h-40 w-full rounded-2xl" />
-              <Skeleton className="h-40 w-full rounded-2xl" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <Skeleton className="h-80 w-full rounded-2xl" />
+              <Skeleton className="h-80 w-full rounded-2xl" />
+              <Skeleton className="h-80 w-full rounded-2xl" />
+              <Skeleton className="h-80 w-full rounded-2xl" />
             </div>
           ) : booksError ? (
             <EmptyState
@@ -413,41 +499,62 @@ export const LibraryView: React.FC = () => {
               action={<Button size="sm" onClick={() => void loadBooks()}>Try again</Button>}
             />
           ) : books.length ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {books.map((book) => {
                 const isAvailable = book.availableCopies > 0;
+                const coverSrc = resolveBookCover(book);
                 return (
-                  <Card key={book.id} className="flex flex-col justify-between gap-4">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <StatusPill tone="neutral" label={book.category} />
-                        <StatusPill
-                          tone={isAvailable ? 'success' : 'danger'}
-                          label={isAvailable ? `${book.availableCopies} available` : 'None available'}
+                  <Card
+                    key={book.id}
+                    className="!p-0 overflow-hidden flex flex-col justify-between group hover:border-[#C8B4E8] hover:shadow-md transition-all"
+                  >
+                    <div>
+                      <div className="relative h-56 bg-gradient-to-b from-[#F8F7FB] to-[#F1ECF8] border-b border-[#E8DDF5] p-4 flex items-center justify-center">
+                        <BookCover
+                          title={book.title}
+                          author={book.author}
+                          category={book.category}
+                          coverSrc={coverSrc}
                         />
+                        <div className="absolute top-3 left-3">
+                          <StatusPill tone="neutral" label={book.category} />
+                        </div>
+                        <div className="absolute top-3 right-3">
+                          <StatusPill
+                            tone={isAvailable ? 'success' : 'danger'}
+                            label={isAvailable ? `${book.availableCopies} available` : 'Out of stock'}
+                          />
+                        </div>
                       </div>
-                      <h2 className="text-base font-bold text-[#252532] leading-snug">
-                        {book.title}
-                      </h2>
-                      <p className="text-xs text-neutral-600">{book.author}</p>
-                      {book.shelfLocation && (
-                        <p className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500">
-                          <MapPin className="h-3 w-3 text-[#7C51B0]" />
-                          Shelf {book.shelfLocation}
+
+                      <div className="p-4 pb-2 space-y-1.5">
+                        <h2 className="text-sm font-bold text-[#252532] leading-snug line-clamp-2 min-h-[2.5rem]">
+                          {book.title}
+                        </h2>
+                        <p className="text-xs text-neutral-600 line-clamp-1">
+                          by <span className="font-medium text-[#252532]">{book.author}</span>
                         </p>
-                      )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-neutral-500">
+                          <span className="font-mono text-neutral-400">ISBN {book.isbn}</span>
+                          {book.shelfLocation && (
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <MapPin className="h-3 w-3 text-[#7C51B0]" />
+                              {book.shelfLocation}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-mono text-neutral-400">
-                        ISBN {book.isbn}
-                      </span>
+
+                    <div className="px-4 pb-4 pt-2">
                       <Button
                         size="sm"
+                        className="w-full"
                         disabled={!isAvailable}
                         onClick={() => setConfirmBook(book)}
                       >
                         <BookOpen className="h-3.5 w-3.5" />
-                        Book
+                        {isAvailable ? 'Reserve Book' : 'Unavailable'}
                       </Button>
                     </div>
                   </Card>
@@ -498,20 +605,34 @@ export const LibraryView: React.FC = () => {
                         : ''
                     }`}
                   >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <StatusPill tone={pill.tone} label={pill.label} />
-                        <span className="text-[11px] font-mono text-neutral-500">
-                          Copy #{booking.bookCopy.accessionNumber}
-                        </span>
-                      </div>
+                    <div className="flex items-start gap-3">
+                      <BookCover
+                        title={booking.bookCopy.book.title}
+                        author={booking.bookCopy.book.author}
+                        coverSrc={resolveBookCover({
+                          title: booking.bookCopy.book.title,
+                          coverUrl: booking.bookCopy.book.coverUrl,
+                        })}
+                        compact
+                      />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <StatusPill tone={pill.tone} label={pill.label} />
+                          <span className="text-[11px] font-mono text-neutral-500">
+                            Copy #{booking.bookCopy.accessionNumber}
+                          </span>
+                        </div>
 
-                      <h2 className="text-base font-bold text-[#252532]">
-                        {booking.bookCopy.book.title}
-                      </h2>
-                      {booking.bookCopy.book.author && (
-                        <p className="text-xs text-neutral-600">{booking.bookCopy.book.author}</p>
-                      )}
+                        <h2 className="text-base font-bold text-[#252532]">
+                          {booking.bookCopy.book.title}
+                        </h2>
+                        {booking.bookCopy.book.author && (
+                          <p className="text-xs text-neutral-600">{booking.bookCopy.book.author}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
 
                       {isBooked && countdown && (
                         <p
@@ -613,13 +734,22 @@ export const LibraryView: React.FC = () => {
       >
         {confirmBook && (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] p-4 space-y-1.5">
-              <p className="text-sm font-bold text-[#252532]">{confirmBook.title}</p>
-              <p className="text-xs text-neutral-600">
-                Pickup window: You must collect this copy from the library desk within{' '}
-                <strong className="text-[#252532]">24 hours</strong>, or the reservation will
-                expire automatically.
-              </p>
+            <div className="flex items-start gap-3 rounded-2xl bg-[#F8F7FB] border border-[#E8DDF5] p-4">
+              <BookCover
+                title={confirmBook.title}
+                author={confirmBook.author}
+                category={confirmBook.category}
+                coverSrc={resolveBookCover(confirmBook)}
+                compact
+              />
+              <div className="space-y-1.5">
+                <p className="text-sm font-bold text-[#252532]">{confirmBook.title}</p>
+                <p className="text-xs text-neutral-600">
+                  Pickup window: You must collect this copy from the library desk within{' '}
+                  <strong className="text-[#252532]">24 hours</strong>, or the reservation will
+                  expire automatically.
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <Button
