@@ -19,7 +19,7 @@ const SETTING_FIELDS: Array<{
 }> = [
   {
     key: 'loanDays',
-    label: 'Loan days',
+    label: 'Rental days',
     description: 'Number of days a student may keep a collected book.',
     min: 1,
     max: 60,
@@ -41,14 +41,14 @@ const SETTING_FIELDS: Array<{
   {
     key: 'reminderDaysBeforeDue',
     label: 'Reminder days before due date',
-    description: 'Send a due-date reminder this many days before the loan is due.',
+    description: 'Send a due-date reminder this many days before the rental is due.',
     min: 0,
     max: 14,
   },
   {
     key: 'maxRenewals',
     label: 'Maximum renewals',
-    description: 'Maximum number of times a collected loan may be renewed.',
+    description: 'Maximum number of times a rental may be extended.',
     min: 0,
     max: 5,
   },
@@ -126,7 +126,7 @@ export const LibrarianSettingsView: React.FC = () => {
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">Library settings</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          Configure reservation pickup and loan rules for the library.
+          Configure reservation pickup and rental rules for the library.
         </p>
       </div>
 
