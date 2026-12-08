@@ -114,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                 if (window.innerWidth < 1024) onClose();
               }}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all group ${
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C51B0] focus-visible:ring-offset-2 ${
                   isActive
                     ? 'bg-[#C8B4E8] text-[#252532] font-semibold shadow-xs'
                     : 'text-neutral-600 hover:bg-[#F8F7FB] hover:text-[#252532]'

@@ -19,7 +19,6 @@ import { Skeleton } from '../components/ui/Skeleton';
 import type {
   AnnouncementItem,
   AssignmentItem,
-  AttendanceRecord,
   IaScoreRecord,
   LibraryBook,
   PaperItem,
@@ -41,7 +40,6 @@ interface SearchResults {
   subjects: SubjectItem[];
   announcements: AnnouncementItem[];
   assignments: AssignmentItem[];
-  attendance: AttendanceRecord[];
   iaScores: IaScoreRecord[];
   books: LibraryBook[];
 }
@@ -57,7 +55,6 @@ const EMPTY_RESULTS: SearchResults = {
   subjects: [],
   announcements: [],
   assignments: [],
-  attendance: [],
   iaScores: [],
   books: [],
 };
@@ -166,14 +163,6 @@ export const SearchResultsView: React.FC = () => {
 
     if (user?.role === 'STUDENT') {
       requests.push(
-        fetchSource('Attendance', () => academicsApi.getAttendance(), (response) =>
-          setResults((current) => ({
-            ...current,
-            attendance: response.records.filter((record) =>
-              includesQuery(query, record.subjectCode)
-            ),
-          }))
-        ),
         fetchSource('IA scores', () => academicsApi.getIaScores(), (response) =>
           setResults((current) => ({
             ...current,
@@ -229,13 +218,6 @@ export const SearchResultsView: React.FC = () => {
         title: assignment.title,
         detail: `${assignment.subjectCode} · ${assignment.subjectName}`,
         href: '/dashboard/assignments',
-      })),
-      ...results.attendance.map((record) => ({
-        id: `attendance-${record.id}`,
-        kind: 'Attendance',
-        title: `${record.subjectCode} · ${record.percentage}% attendance`,
-        detail: `${record.attended} of ${record.total} classes attended`,
-        href: '/dashboard/track-record',
       })),
       ...results.iaScores.map((score) => ({
         id: `ia-${score.id}`,

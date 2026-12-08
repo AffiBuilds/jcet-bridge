@@ -68,7 +68,7 @@ export const HERO_CONTENT = {
   headlineLine1: 'One Portal.',
   headlineLine2: 'Endless Possibilities.',
   subtext:
-    'Notes, IA and semester papers, assignments, an internal-marks calculator, library booking with WhatsApp reminders, and an AI study companion for JCET Hubballi CSE students (VTU 2022 scheme).',
+    'Find notes, IA and semester papers, assignments, library books, and the official 2026–27 calendar with semester filters, Google Calendar links, and .ics downloads—plus an AI study companion for JCET Hubballi CSE (VTU 2022 scheme).',
   primaryCta: 'Sign up',
   secondaryCta: 'Log in',
   mockup: {
@@ -209,20 +209,20 @@ export const WORKS_WITH_CONTENT = {
     {
       id: 'whatsapp',
       title: 'WhatsApp Reminders',
-      subtitle: 'Booking & Attendance Alerts',
+      subtitle: 'Library Booking & Due-Date Alerts',
       description:
         'Automated booking confirmations, pickup notices, return reminders, and overdue alerts.',
       status: 'Coming soon',
-      highlights: ['Booking confirmation', 'Return reminder before due date', 'Critical attendance notice'],
+      highlights: ['Booking confirmation', 'Pickup window notice', 'Overdue loan alert'],
     },
     {
       id: 'calendar',
-      title: 'Calendar Export (.ics)',
-      subtitle: 'Google, Apple & Outlook Calendars',
+      title: 'Official Academic Calendar',
+      subtitle: '2026–27 · Semesters 1, 3 & 5',
       description:
-        'Export IA dates and assignment deadlines as standard RFC 5545 .ics events or Google Calendar links.',
+        'Browse official semester dates and campus events, filter by semester, add an event to Google Calendar, or download all-day .ics events.',
       status: 'Live',
-      highlights: ['Google Calendar deep link', 'Apple Calendar (.ics)', 'Microsoft Outlook (.ics)'],
+      highlights: ['Semester-filtered dates', 'Google Calendar links', 'RFC 5545 .ics download'],
     },
   ] as IntegrationItem[],
 };
@@ -234,7 +234,7 @@ export const ROLES_CONTENT = {
     {
       id: 'students',
       label: 'Students',
-      tagline: 'Stay ahead of attendance, IAs, assignments, and library dues.',
+      tagline: 'Stay ahead of IAs, assignments, and library dues.',
       benefits: [
         'Instant access with validated 2JHYYCSNNN USN',
         'Calculate IA averages and target scores before IA-2',

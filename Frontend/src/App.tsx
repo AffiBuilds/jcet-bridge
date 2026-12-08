@@ -32,6 +32,11 @@ const DashboardHome = lazy(() =>
 const TrackRecordView = lazy(() =>
   import('./pages/TrackRecordView').then((m) => ({ default: m.TrackRecordView }))
 );
+const AcademicCalendarView = lazy(() =>
+  import('./pages/AcademicCalendarView').then((m) => ({
+    default: m.AcademicCalendarView,
+  }))
+);
 const ResourcesView = lazy(() =>
   import('./pages/ResourcesView').then((m) => ({ default: m.ResourcesView }))
 );
@@ -147,6 +152,7 @@ export default function App() {
               >
                 <Route index element={<DashboardIndex />} />
                 <Route path="search" element={<SearchResultsView />} />
+                <Route path="calendar" element={<AcademicCalendarView />} />
                 <Route
                   path="track-record"
                   element={

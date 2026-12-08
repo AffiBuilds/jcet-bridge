@@ -1,6 +1,7 @@
 import type {
   AdminLoginRequest,
   AdminLoginResponse,
+  AcademicCalendarResponse,
   AiChatRequest,
   AiChatResponse,
   AnnouncementCreateRequest,
@@ -11,7 +12,6 @@ import type {
   AssignmentSubmissionResponse,
   AssignmentsResponse,
   ApproveUserResponse,
-  AttendanceResponse,
   IaScoresResponse,
   LibraryBookingQrResponse,
   LibraryBookingResponse,
@@ -231,11 +231,46 @@ export const adminApi = {
 };
 
 export const academicsApi = {
-  getAttendance: (): Promise<AttendanceResponse> =>
-    request<AttendanceResponse>('/academics/attendance', { method: 'GET' }, 'user'),
-
   getIaScores: (): Promise<IaScoresResponse> =>
     request<IaScoresResponse>('/academics/ia-scores', { method: 'GET' }, 'user'),
+};
+
+async function requestBlob(endpoint: string): Promise<Blob> {
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    let message = `Request failed with status ${response.status}`;
+    try {
+      const data = (await response.json()) as { message?: string; error?: string };
+      if (data.message) message = data.message;
+      else if (data.error) message = data.error;
+    } catch {
+      // Keep the status message when the server response is not JSON.
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  return response.blob();
+}
+
+export const calendarApi = {
+  getAcademicCalendar: (): Promise<AcademicCalendarResponse> =>
+    request<AcademicCalendarResponse>('/calendar/academic', { method: 'GET' }, 'user'),
+  getSyncLink: (eventId: string): Promise<{ url: string }> =>
+    request<{ url: string }>(
+      `/calendar/sync-link${queryString({ eventId })}`,
+      { method: 'GET' },
+      'user'
+    ),
+  downloadIcs: (semester?: number): Promise<Blob> =>
+    requestBlob(`/calendar/export-ics${queryString({ semester })}`),
 };
 
 export const subjectsApi = {

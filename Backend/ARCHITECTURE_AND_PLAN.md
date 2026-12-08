@@ -60,7 +60,7 @@ All paths below are under `/api`.
 | `GET` | `/admin/users/pending` | Admin token | List pending accounts |
 | `POST` | `/admin/users/:id/approve`, `/admin/users/:id/reject` | Admin token | Review accounts |
 | `GET` | `/subjects` | User token | Subject catalog; optional semester query |
-| `GET` | `/academics/attendance`, `/academics/ia-scores` | User token | Current user's attendance and IA data |
+| `GET` | `/academics/ia-scores` | User token | Current user's IA scores |
 | `GET`, `POST` | `/resources` | User token; create is lecturer-only | Browse and upload resources |
 | `GET`, `POST` | `/papers` and `/ia-papers` | User token; create is student/lecturer | Browse and upload papers |
 | `GET`, `POST` | `/assignments` | User token; create is lecturer-only | List or create assignments |
@@ -68,7 +68,9 @@ All paths below are under `/api`.
 | `GET`, `POST` | `/announcements` | User token; create is lecturer-only | List or create announcements |
 | `GET` | `/moderation/pending` | Lecturer token | List pending resources and papers |
 | `POST` | `/moderation/:kind/:id/approve`, `/moderation/:kind/:id/reject` | Lecturer token | Moderate resource or paper |
-| `GET` | `/calendar/sync-link`, `/calendar/export-ics` | User token | Calendar URL and ICS export |
+| `GET` | `/calendar/academic?semester=1..8` | User token | Official academic calendar JSON; optional semester filters matching events and schedules |
+| `GET` | `/calendar/sync-link?eventId=...` | User token | Google Calendar template URL for a known event; unknown event IDs return 404 |
+| `GET` | `/calendar/export-ics?semester=1..8` | User token | RFC 5545 all-day calendar download; semester is optional |
 | `GET`, `POST`, `PATCH` | `/library/*` | Student / Librarian | Library catalog, QR bookings, scan, collect, return, renew, settings |
 | `POST` | `/ai/chat` | User token | Gemini RAG question answering |
 
@@ -116,9 +118,11 @@ The API key is backend-only. Required Gemini environment variables are `GEMINI_A
 
 ## Data model
 
-The PostgreSQL/Prisma schema is the source of truth in `prisma/schema.prisma`. It includes users and roles, subjects, attendance, IA scores, assignments/submissions, resources, papers, announcements, document chunks, and library entities. `DocumentChunk.embedding` is `vector(768)` and has an HNSW index. Resources and papers use `ModerationStatus`; the chat query checks this status at retrieval time.
+The PostgreSQL/Prisma schema is the source of truth in `prisma/schema.prisma`. It includes users and roles, subjects, IA scores, assignments/submissions, resources, papers, announcements, document chunks, and library entities. The legacy Attendance model remains unchanged in the schema and is no longer used by the active API or seed. `DocumentChunk.embedding` is `vector(768)` and has an HNSW index. Resources and papers use `ModerationStatus`; the chat query checks this status at retrieval time.
 
 Library APIs are implemented in `src/routes/library.routes.ts` and `src/controllers/library.controller.ts`: students can browse books, book copies, view pickup QR codes, cancel bookings, and renew eligible loans; librarians can scan QR codes, collect and return copies, manage inventory, and update library settings. The librarian-only frontend desk provides live bookings, camera/manual scan flows, catalogue management, and settings. The in-process worker expires uncollected bookings, marks overdue loans, and dispatches scheduled WhatsApp reminders. Socket.IO updates the librarian booking list and the student's collection modal in real time.
+
+The official 2026-27 odd-semester calendar is defined in `src/data/academic-calendar.data.ts`. `/calendar/academic` serves its typed events and semester schedules; `/calendar/export-ics` exports all-day RFC 5545 events, and `/calendar/sync-link` creates a Google Calendar template URL without API credentials. Semesters 3 and 5 both commence on 7 September 2026.
 
 The global dashboard search is a frontend aggregation flow, not a new backend endpoint. It queries the existing subject, resource, paper, announcement, assignment, academics, and student library APIs, with role-specific result sources. For the schema, enum, migration, and seed details, see [`../SCHEMA_CHANGES.md`](../SCHEMA_CHANGES.md). Database migrations are separate from application startup.
 
@@ -150,7 +154,7 @@ The browser client defaults to `http://localhost:5000/api`; set `VITE_API_URL` i
 - PDF is the only supported ingestion format; non-PDF files can be uploaded but are skipped by the ingestion script.
 - Chat, resource, and paper operations require a reachable configured database; Gemini chat and PDF transcription require valid Gemini configuration.
 - AI rate-limit counters are process-local and are not a distributed quota mechanism.
-- The calendar ICS service currently adds a fixed IA-2 event date; it is not a live exam schedule.
+- The calendar data is the published 2026-27 schedule; semesters 3 and 5 share a 7 September 2026 commencement date.
 - The library backend APIs, student catalog/booking UI, and librarian desk UI are implemented; live multi-session acceptance testing remains an operational verification.
 - Library WhatsApp templates require Meta approval before production delivery.
 - Configured request limits have not been presented as load-test results.

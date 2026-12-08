@@ -1,32 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { AlertCircle, BookOpenCheck, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertCircle, RefreshCw, TrendingUp } from 'lucide-react';
 import { academicsApi, ApiError } from '../services/api';
-import type {
-  AttendanceResponse,
-  AttendanceStatus,
-  IaScoreRecord,
-} from '../types/api';
+import type { IaScoreRecord } from '../types/api';
 import type { DashboardContextType } from './DashboardLayout';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
-import { StatusPill, type StatusTone } from '../components/ui/StatusPill';
-import { Tabs } from '../components/ui/Tabs';
-
-type TrackTab = 'attendance' | 'ia';
-
-function attendanceTone(status: AttendanceStatus): StatusTone {
-  if (status === 'SAFE') return 'success';
-  if (status === 'WARNING') return 'warning';
-  return 'danger';
-}
 
 export const TrackRecordView: React.FC = () => {
   const { searchQuery } = useOutletContext<DashboardContextType>();
-  const [tab, setTab] = useState<TrackTab>('attendance');
-  const [attendance, setAttendance] = useState<AttendanceResponse | null>(null);
   const [iaScores, setIaScores] = useState<IaScoreRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -35,11 +19,7 @@ export const TrackRecordView: React.FC = () => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const [attRes, iaRes] = await Promise.all([
-        academicsApi.getAttendance(),
-        academicsApi.getIaScores(),
-      ]);
-      setAttendance(attRes);
+      const iaRes = await academicsApi.getIaScores();
       setIaScores(iaRes.iaScores);
     } catch (err) {
       setErrorMsg(
@@ -55,8 +35,6 @@ export const TrackRecordView: React.FC = () => {
   }, [loadTrackRecord]);
 
   const q = searchQuery.trim().toLowerCase();
-  const filteredAttendance =
-    attendance?.records.filter((r) => r.subjectCode.toLowerCase().includes(q)) || [];
   const filteredIa = iaScores.filter((s) => s.subjectCode.toLowerCase().includes(q));
 
   if (loading) {
@@ -88,98 +66,19 @@ export const TrackRecordView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">
-            Academic Track Record
-          </h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#252532]">IA Scores</h1>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Subject-wise attendance and IA-1 / IA-2 marks
+            Your subject-wise IA-1 and IA-2 marks.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Tabs<TrackTab>
-            ariaLabel="Track record sections"
-            value={tab}
-            onChange={setTab}
-            items={[
-              { id: 'attendance', label: 'Attendance' },
-              { id: 'ia', label: 'IA Scores' },
-            ]}
-          />
-          <Button variant="secondary" size="sm" onClick={() => void loadTrackRecord()}>
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh</span>
-          </Button>
-        </div>
+        <Button variant="secondary" size="sm" onClick={() => void loadTrackRecord()}>
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Refresh</span>
+        </Button>
       </div>
 
-      {tab === 'attendance' ? (
-        <div className="space-y-4">
-          {attendance && (
-            <Card className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold text-neutral-500">Overall Attendance</p>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-2xl font-extrabold text-[#252532]">
-                    {attendance.overall.overallPercentage}%
-                  </span>
-                  <span className="text-xs text-neutral-500">
-                    {attendance.overall.totalAttended} / {attendance.overall.totalHeld} classes
-                  </span>
-                </div>
-              </div>
-              <StatusPill
-                tone={attendanceTone(attendance.overall.status)}
-                label={attendance.overall.status}
-              />
-            </Card>
-          )}
-
-          {filteredAttendance.length > 0 ? (
-            <Card className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#E8DDF5] text-neutral-500">
-                    <th className="py-2.5 pr-4 font-semibold">Subject Code</th>
-                    <th className="py-2.5 pr-4 font-semibold">Attended</th>
-                    <th className="py-2.5 pr-4 font-semibold">Total</th>
-                    <th className="py-2.5 pr-4 font-semibold">Percentage</th>
-                    <th className="py-2.5 font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8DDF5]">
-                  {filteredAttendance.map((rec) => (
-                    <tr key={rec.id}>
-                      <td className="py-3 pr-4 font-mono font-bold text-[#252532]">
-                        {rec.subjectCode}
-                      </td>
-                      <td className="py-3 pr-4 font-mono">{rec.attended}</td>
-                      <td className="py-3 pr-4 font-mono">{rec.total}</td>
-                      <td className="py-3 pr-4 font-mono font-semibold">{rec.percentage}%</td>
-                      <td className="py-3">
-                        <StatusPill
-                          tone={attendanceTone(rec.status)}
-                          label={rec.status}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          ) : (
-            <EmptyState
-              icon={<BookOpenCheck className="w-5 h-5" />}
-              title="No attendance records found"
-              description={
-                q
-                  ? `No subjects match "${searchQuery}".`
-                  : 'No attendance records have been posted yet.'
-              }
-            />
-          )}
-        </div>
-      ) : filteredIa.length > 0 ? (
+      {filteredIa.length > 0 ? (
         <Card className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>

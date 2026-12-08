@@ -2,8 +2,6 @@ export type Role = 'STUDENT' | 'LECTURER' | 'LIBRARIAN' | 'ADMIN';
 
 export type RegisterableRole = 'STUDENT' | 'LECTURER' | 'LIBRARIAN';
 
-export type AttendanceStatus = 'SAFE' | 'WARNING' | 'CRITICAL';
-
 export type Priority = 'HIGH' | 'MEDIUM' | 'LOW';
 
 export type SubmissionStatus = 'PENDING' | 'SUBMITTED' | 'GRADED';
@@ -87,6 +85,43 @@ export interface MeResponse {
   user: ApiUser;
 }
 
+export type CalendarCategory =
+  | 'HOLIDAY'
+  | 'SEMESTER'
+  | 'INTERNAL_ASSESSMENT'
+  | 'EXAM'
+  | 'ASSIGNMENT'
+  | 'PROJECT_REVIEW'
+  | 'TRAINING'
+  | 'MEETING'
+  | 'COLLEGE_ACTIVITY';
+
+export interface AcademicCalendarEvent {
+  id: string;
+  title: string;
+  category: CalendarCategory;
+  startDate: string;
+  endDate: string;
+  semesters: number[];
+}
+
+export interface AcademicSemesterSchedule {
+  semester: number;
+  commencement: string;
+  lastWorkingDay: string;
+  theoryExam: { start: string; end: string };
+  practicalExam: { start: string; end: string };
+  evenSemesterCommencement: string;
+}
+
+export interface AcademicCalendarResponse {
+  academicYear: string;
+  term: string;
+  source: string;
+  events: AcademicCalendarEvent[];
+  semesters: AcademicSemesterSchedule[];
+}
+
 export interface AdminLoginRequest {
   idNumber: string;
   password: string;
@@ -138,27 +173,6 @@ export interface RejectUserResponse {
     isApproved: boolean;
     isActive: boolean;
   };
-}
-
-export interface AttendanceRecord {
-  id: string;
-  userId: string;
-  subjectCode: string;
-  attended: number;
-  total: number;
-  percentage: number;
-  status: AttendanceStatus;
-  updatedAt: string;
-}
-
-export interface AttendanceResponse {
-  overall: {
-    totalHeld: number;
-    totalAttended: number;
-    overallPercentage: number;
-    status: AttendanceStatus;
-  };
-  records: AttendanceRecord[];
 }
 
 export interface SubjectItem {

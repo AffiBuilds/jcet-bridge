@@ -1,85 +1,97 @@
-/**
- * Google Calendar & Academic Schedule Sync Service
- *
- * Enables students to synchronize IA examination dates and assignment deadlines
- * directly with Google Calendar on mobile phones, tablets, and laptops.
- *
- * Strategies:
- * 1. Instant Google Calendar Link: Creates a direct `https://calendar.google.com/calendar/render` URL.
- * 2. Standard iCalendar (.ics) Feed: RFC 5545 compliant calendar format compatible with Google Calendar, Apple Calendar, and Outlook.
- */
+import type { AcademicCalendar, CalendarEvent } from '../data/academic-calendar.data.js';
+import { source } from '../data/academic-calendar.data.js';
 
-export interface CalendarEventPayload {
-  title: string;
-  description: string;
-  location?: string;
-  startDate: Date;
-  endDate?: Date;
+function incrementDate(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const nextDate = new Date(Date.UTC(year, month - 1, day + 1));
+  return nextDate.toISOString().slice(0, 10);
 }
 
-/**
- * Generates an instant, zero-setup Google Calendar URL.
- * When clicked by a student on their phone or laptop, it opens Google Calendar with the event pre-filled.
- */
-export const generateGoogleCalendarLink = (event: CalendarEventPayload): string => {
-  const formatTime = (d: Date): string => {
-    return d.toISOString().replace(/-|:|\.\d\d\d/g, '');
-  };
+function formatIcsDate(date: string): string {
+  return date.replace(/-/g, '');
+}
 
-  const startFormatted = formatTime(event.startDate);
-  // Default to 1-hour duration if end date is omitted
-  const endFormatted = formatTime(event.endDate || new Date(event.startDate.getTime() + 60 * 60 * 1000));
+function formatIcsDateTime(date: Date): string {
+  return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
 
-  const baseUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
-  const params = new URLSearchParams({
-    text: event.title,
-    details: event.description,
-    location: event.location || 'JCET Hubballi Campus',
-    dates: `${startFormatted}/${endFormatted}`,
-  });
+function escapeIcsText(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
 
-  return `${baseUrl}&${params.toString()}`;
-};
+function foldIcsLine(line: string): string {
+  let folded = '';
+  let lineBytes = 0;
 
-/**
- * Generates an RFC 5545 `.ics` file content string for multiple events.
- */
-export const generateIcsCalendarContent = (events: CalendarEventPayload[]): string => {
-  const formatIcsDate = (d: Date): string => {
-    return d.toISOString().replace(/-|:|\.\d\d\d/g, '');
-  };
-
-  let icsString = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//JCET Bridge//Academic Portal 2026//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'X-WR-CALNAME:JCET Bridge Academic Schedule',
-  ].join('\r\n');
-
-  for (const ev of events) {
-    const uid = `jcet_${Date.now()}_${Math.random().toString(36).substring(2, 8)}@jcet.ac.in`;
-    const dtStart = formatIcsDate(ev.startDate);
-    const dtEnd = formatIcsDate(ev.endDate || new Date(ev.startDate.getTime() + 60 * 60 * 1000));
-
-    const eventBlock = [
-      '\r\nBEGIN:VEVENT',
-      `UID:${uid}`,
-      `DTSTAMP:${formatIcsDate(new Date())}`,
-      `DTSTART:${dtStart}`,
-      `DTEND:${dtEnd}`,
-      `SUMMARY:${ev.title.replace(/\n/g, ' ')}`,
-      `DESCRIPTION:${ev.description.replace(/\n/g, ' ')}`,
-      `LOCATION:${ev.location || 'JCET Hubballi Campus'}`,
-      'STATUS:CONFIRMED',
-      'END:VEVENT',
-    ].join('\r\n');
-
-    icsString += eventBlock;
+  for (const character of line) {
+    const characterBytes = Buffer.byteLength(character, 'utf8');
+    if (lineBytes + characterBytes > 75) {
+      folded += '\r\n ';
+      lineBytes = 1;
+    }
+    folded += character;
+    lineBytes += characterBytes;
   }
 
-  icsString += '\r\nEND:VCALENDAR';
-  return icsString;
-};
+  return folded;
+}
 
+export function filterAcademicCalendarBySemester(
+  calendar: AcademicCalendar,
+  semester?: number
+): AcademicCalendar {
+  if (semester === undefined) return calendar;
+
+  return {
+    ...calendar,
+    events: calendar.events.filter((event) => event.semesters.includes(semester)),
+    semesters: calendar.semesters.filter((schedule) => schedule.semester === semester),
+  };
+}
+
+export function generateGoogleCalendarLink(event: CalendarEvent): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: event.title,
+    dates: `${formatIcsDate(event.startDate)}/${formatIcsDate(incrementDate(event.endDate))}`,
+    details: `Category: ${event.category}\nSource: ${source}`,
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function generateIcsCalendarContent(
+  events: CalendarEvent[],
+  generatedAt = new Date()
+): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//JCET Bridge//Academic Calendar 2026-27//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:JCET Academic Calendar 2026-27',
+  ];
+
+  for (const event of events) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${event.id}@jcet-bridge`,
+      `DTSTAMP:${formatIcsDateTime(generatedAt)}`,
+      `DTSTART;VALUE=DATE:${formatIcsDate(event.startDate)}`,
+      `DTEND;VALUE=DATE:${formatIcsDate(incrementDate(event.endDate))}`,
+      `SUMMARY:${escapeIcsText(event.title)}`,
+      `CATEGORIES:${escapeIcsText(event.category)}`,
+      `DESCRIPTION:${escapeIcsText(`Category: ${event.category}\nSource: ${source}`)}`,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT'
+    );
+  }
+
+  lines.push('END:VCALENDAR');
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}

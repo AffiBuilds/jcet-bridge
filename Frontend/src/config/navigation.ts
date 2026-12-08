@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Bell,
   BookOpen,
+  CalendarDays,
   ClipboardList,
   FileUp,
   LayoutDashboard,
@@ -30,6 +31,12 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     end: true,
     icon: LayoutDashboard,
     roles: ['STUDENT', 'LECTURER'],
+  },
+  {
+    label: 'Academic Calendar',
+    to: '/dashboard/calendar',
+    icon: CalendarDays,
+    roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'],
   },
   {
     label: 'Ask AI',

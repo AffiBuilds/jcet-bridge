@@ -3,8 +3,8 @@
  * - Reads SEED_DEFAULT_PASSWORD from the environment; throws if missing.
  * - Never creates or modifies ADMIN accounts.
  * - Creates/updates lecturers, librarian, students, 65-subject VTU CSE 2022 catalog,
- *   books & copies, resources, papers, announcements, assignments, attendance,
- *   IA scores, library settings, and internal marks config.
+ *   books & copies, resources, papers, announcements, assignments, IA scores,
+ *   library settings, and internal marks config.
  */
 
 import {
@@ -13,7 +13,6 @@ import {
   ResourceType,
   PaperCategory,
   ModerationStatus,
-  AttendanceStatus,
   Priority,
   SubjectCategory,
 } from '@prisma/client';
@@ -343,22 +342,9 @@ async function main() {
     });
   }
 
-  // ---------- Attendance & IA Scores ----------
+  // ---------- IA Scores ----------
   const students = await prisma.user.findMany({ where: { role: Role.STUDENT } });
   for (const student of students) {
-    await prisma.attendance.upsert({
-      where: { userId_subjectCode: { userId: student.id, subjectCode: 'BPOPS103' } },
-      update: {},
-      create: {
-        userId: student.id,
-        subjectCode: 'BPOPS103',
-        attended: 18,
-        total: 20,
-        percentage: 90,
-        status: AttendanceStatus.SAFE,
-      },
-    });
-
     await prisma.iaScore.upsert({
       where: { userId_subjectCode: { userId: student.id, subjectCode: 'BCS303' } },
       update: {},
@@ -405,7 +391,6 @@ async function main() {
     papersCount,
     announcementsCount,
     assignmentsCount,
-    attendancesCount,
     iaScoresCount,
     librarySettingsCount,
     internalMarksConfigCount,
@@ -423,7 +408,6 @@ async function main() {
     prisma.paper.count(),
     prisma.announcement.count(),
     prisma.assignment.count(),
-    prisma.attendance.count(),
     prisma.iaScore.count(),
     prisma.librarySettings.count(),
     prisma.internalMarksConfig.count(),
@@ -442,7 +426,6 @@ async function main() {
     papers: papersCount,
     announcements: announcementsCount,
     assignments: assignmentsCount,
-    attendances: attendancesCount,
     ia_scores: iaScoresCount,
     library_settings: librarySettingsCount,
     internal_marks_configs: internalMarksConfigCount,

@@ -1,19 +1,21 @@
 # JCET-Bridge
 
-JCET-Bridge is a web portal for academic resources, assignment workflows, attendance and IA records, announcements, and AI-assisted search over approved course material. The project is scoped to the CSE branch and VTU 2022 scheme.
+JCET-Bridge is a web portal for academic resources, IA scores, assignments, announcements, the official academic calendar, and AI-assisted search over approved course material. The project is scoped to the CSE branch and VTU 2022 scheme.
 
 ## What is implemented
 
 - **Authentication and roles:** Student, lecturer, librarian, and isolated administrator sessions.
-- **Student workflows:** View attendance and IA scores, browse/preview/download resources and papers, submit assignments, reserve library books with pickup QR codes and live Socket.IO status updates, use announcements, and ask questions against approved documents.
+- **Student workflows:** View IA scores, browse/preview/download resources and papers, submit assignments, reserve library books with pickup QR codes and live Socket.IO status updates, consult the academic calendar, use announcements, and ask questions against approved documents.
 - **Lecturer workflows:** Create assignments and announcements, upload resources and papers, and moderate student-uploaded papers.
 - **Librarian workflows:** Register immediately using the librarian access code; the librarian-only desk provides live bookings, QR scanning, collection/returns, catalogue and copy management, and library settings.
-- **Dashboard search:** Search subjects, resources, papers, announcements, assignments, and (for students) attendance, IA scores, and library books from the header search. Matching results open at `/dashboard/search`.
+- **Dashboard search:** Search subjects, resources, papers, announcements, assignments, and (for students) IA scores and library books from the header search. Matching results open at `/dashboard/search`.
 - **Library catalog:** Seeded featured books include cover images served from `Frontend/public/books/`; other books can continue to use the frontend's fallback covers.
 - **Administrator workflows:** Approve/reject pending lecturer accounts and provision an administrator through the backend CLI.
 - **Document ingestion:** A separate script extracts PDF text, chunks it, and stores normalized 768-dimensional Gemini embeddings for approved resources and papers.
 - **Gemini RAG chat:** Retrieves approved document chunks by cosine similarity, returns source metadata, and does not call Gemini when no chunks meet the configured threshold.
 - **Library & WhatsApp notifications:** Background worker (`library.worker.ts`) expires uncollected bookings, marks overdue loans, and dispatches Meta WhatsApp Cloud API template reminders via `ReminderLog` (pending Meta template approval for library templates).
+- **Academic calendar:** Official 2026-27 odd-semester events are served from a typed calendar data file as JSON, Google Calendar template links, and all-day iCalendar exports.
+- **Semester start dates:** Semesters 3 and 5 both commence on 7 September 2026.
 - **Other backend integrations:** Cloudinary file storage, Socket.IO real-time client/server events, and calendar link/ICS endpoints. External services require configuration.
 
 ## Web workflow
@@ -46,7 +48,7 @@ flowchart LR
 
 - **Frontend:** `Frontend/` contains the React application, role-protected routes, API client, and upload/chat views.
 - **Backend:** `Backend/` contains the Express API, authentication and role middleware, controllers, services, and scripts.
-- **Data:** Prisma models cover users, subjects, attendance, IA scores, assignments/submissions, resources, papers, announcements, document chunks, and library records. See [`Backend/prisma/schema.prisma`](Backend/prisma/schema.prisma).
+- **Data:** Prisma models cover users, subjects, IA scores, assignments/submissions, resources, papers, announcements, document chunks, and library records. The legacy Attendance model remains in the schema, unchanged and unused by the active API and seed. See [`Backend/prisma/schema.prisma`](Backend/prisma/schema.prisma).
 - **AI ingestion and chat:** See [Backend architecture and workflows](Backend/ARCHITECTURE_AND_PLAN.md).
 
 ## Frontend routes
@@ -59,7 +61,8 @@ flowchart LR
 | `/admin` | Admin | Pending user approvals |
 | `/dashboard` | Signed-in user | Academic overview |
 | `/dashboard/search` | Signed-in user | Search results across dashboard content; some result types depend on role |
-| `/dashboard/track-record` | Student | Attendance and IA scores |
+| `/dashboard/calendar` | Student, lecturer, or librarian | Official 2026-27 calendar, filters, Google Calendar links, and ICS download |
+| `/dashboard/track-record` | Student | IA scores |
 | `/dashboard/library` | Student | Browse books, reserve copies, pickup QR codes, and renewals |
 | `/dashboard/librarian/bookings` | Librarian | Live booking list, search, collection confirmation, and returns |
 | `/dashboard/librarian/scan` | Librarian | Camera QR scanner and manual USN booking lookup |
@@ -87,7 +90,7 @@ All endpoints are mounted under `/api`. Except for health, registration, login, 
 | `GET` | `/admin/users/pending` | Admin: list pending accounts |
 | `POST` | `/admin/users/:id/approve`, `/admin/users/:id/reject` | Admin: review accounts |
 | `GET` | `/subjects` | Signed-in user: subject catalog |
-| `GET` | `/academics/attendance`, `/academics/ia-scores` | Signed-in user: their academic records |
+| `GET` | `/academics/ia-scores` | Signed-in user: their IA scores |
 | `GET`, `POST` | `/resources` | Browse resources; lecturer upload |
 | `GET`, `POST` | `/papers` | Browse papers; student or lecturer upload |
 | `GET`, `POST` | `/assignments` | List assignments; lecturer create |
@@ -95,7 +98,9 @@ All endpoints are mounted under `/api`. Except for health, registration, login, 
 | `GET`, `POST` | `/announcements` | List announcements; lecturer create |
 | `GET` | `/moderation/pending` | Lecturer: pending resources and papers |
 | `POST` | `/moderation/:kind/:id/approve`, `/moderation/:kind/:id/reject` | Lecturer: review resource/paper |
-| `GET` | `/calendar/sync-link`, `/calendar/export-ics` | Signed-in calendar utilities |
+| `GET` | `/calendar/academic?semester=1..8` | User token: official 2026-27 calendar JSON; optional semester filters events and schedules |
+| `GET` | `/calendar/sync-link?eventId=...` | User token: `{ "url": "https://calendar.google.com/..." }` for a known event; unknown IDs return 404 |
+| `GET` | `/calendar/export-ics?semester=1..8` | User token: RFC 5545 all-day calendar file; semester is optional |
 | `GET` | `/library/books` | Student and librarian catalog, including total and available copy counts |
 | `POST`, `GET` | `/library/bookings*` | Student booking, booking list, QR, cancel, and renew; librarian booking list |
 | `POST`, `PATCH` | `/library/scan`, `/library/bookings/:id/*`, `/library/books*`, `/library/settings` | Librarian scan, collect/return, catalogue and copy management, and settings |
@@ -183,7 +188,7 @@ Database generation, migration, seed, and admin-provisioning scripts are listed 
 - `GEMINI_RAG_SIMILARITY_THRESHOLD` defaults to `0.35` and must be between `0` and `1`.
 - `MAX_UPLOAD_MB` defaults to `20`.
 - The Gemini API is called for chat only when approved chunks pass the threshold; the chat prompt treats document text as data, not instructions.
-- The calendar ICS implementation includes a fixed IA-2 event date; it is not a dynamically maintained exam schedule.
+- The published academic calendar source and semester schedules are maintained in `Backend/src/data/academic-calendar.data.ts`; semesters 3 and 5 both commence on 7 September 2026.
 - The project has not documented a load-test result for the traffic limits; configured request caps are not a throughput guarantee.
 
 ## Documentation

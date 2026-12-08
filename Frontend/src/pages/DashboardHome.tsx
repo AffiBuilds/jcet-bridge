@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   Bell,
+  CalendarDays,
   FileText,
   Lightbulb,
   RefreshCw,
@@ -11,8 +12,14 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { academicsApi, announcementsApi, ApiError } from '../services/api';
-import type { AnnouncementItem, IaScoreRecord } from '../types/api';
+import { academicsApi, announcementsApi, calendarApi, ApiError } from '../services/api';
+import type { AcademicCalendarEvent, AnnouncementItem, IaScoreRecord } from '../types/api';
+import {
+  formatAcademicDate,
+  getTodayInKolkata,
+  getUpcomingCalendarEvents,
+  isPublishedCalendarSemester,
+} from '../utils/academicCalendar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -83,6 +90,7 @@ export const DashboardHome: React.FC = () => {
   const [thoughtIndex, setThoughtIndex] = useState(() => getDayOfYearIndex(DAILY_THOUGHTS.length));
   const [iaScores, setIaScores] = useState<IaScoreRecord[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<AcademicCalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -92,16 +100,22 @@ export const DashboardHome: React.FC = () => {
     try {
       const announcementsPromise = announcementsApi.getAnnouncements();
       if (isStudent) {
-        const [iaRes, annRes] = await Promise.all([
+        const [iaRes, annRes, calendarRes] = await Promise.all([
           academicsApi.getIaScores(),
           announcementsPromise,
+          calendarApi.getAcademicCalendar(),
         ]);
         setIaScores(iaRes.iaScores);
         setAnnouncements(annRes.announcements);
+        setCalendarEvents(calendarRes.events);
       } else {
-        const annRes = await announcementsPromise;
+        const [annRes, calendarRes] = await Promise.all([
+          announcementsPromise,
+          calendarApi.getAcademicCalendar(),
+        ]);
         setIaScores([]);
         setAnnouncements(annRes.announcements);
+        setCalendarEvents(calendarRes.events);
       }
     } catch (err) {
       setErrorMsg(
@@ -158,6 +172,16 @@ export const DashboardHome: React.FC = () => {
     { label: 'Announcements', to: '/dashboard/announcements', roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'] },
     { label: 'Settings', to: '/dashboard/settings', roles: ['STUDENT', 'LECTURER', 'LIBRARIAN'] },
   ].filter((action) => user && action.roles.includes(user.role));
+  const calendarSemester =
+    user?.role === 'STUDENT' && isPublishedCalendarSemester(user.semester)
+      ? user.semester
+      : 'all';
+  const upcomingDates = getUpcomingCalendarEvents(
+    calendarEvents,
+    calendarSemester,
+    getTodayInKolkata(),
+    5
+  );
 
   return (
     <div className="space-y-6">
@@ -206,6 +230,45 @@ export const DashboardHome: React.FC = () => {
           ))}
         </div>
       </section>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-[#7C51B0]" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-[#252532]">Upcoming dates</h2>
+          </div>
+          <Link
+            to="/dashboard/calendar"
+            className="text-xs font-semibold text-[#7C51B0] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C51B0]"
+          >
+            View academic calendar
+          </Link>
+        </div>
+        {upcomingDates.length > 0 ? (
+          <ul className="divide-y divide-[#E8DDF5]">
+            {upcomingDates.map((event) => (
+              <li
+                key={event.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+              >
+                <span className="min-w-0 flex-1 text-sm font-semibold text-[#252532]">
+                  {event.title}
+                </span>
+                <time
+                  dateTime={event.startDate}
+                  className="text-xs font-medium text-neutral-600 dark:text-neutral-300"
+                >
+                  {formatAcademicDate(event.startDate)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-neutral-600 dark:text-neutral-300">
+            No upcoming dates for this selection.
+          </p>
+        )}
+      </Card>
 
       {isStudent && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

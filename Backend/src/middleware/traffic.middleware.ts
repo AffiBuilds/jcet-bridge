@@ -38,7 +38,7 @@ export const authTrafficLimiter = rateLimit({
 
 /**
  * General API Rate Limiter
- * Protects academic resources, attendance, and notes endpoints from scraping or sudden denial-of-service.
+ * Protects academic resources and notes endpoints from scraping or sudden denial-of-service.
  * Allows up to 10,000 requests per 15-minute window.
  */
 export const generalTrafficLimiter = rateLimit({
