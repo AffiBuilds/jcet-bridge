@@ -78,7 +78,7 @@ describe('academic calendar data', () => {
     }
   });
 
-  test('uses the same commencement date for semesters 3 and 5', () => {
+  test('uses source-confirmed commencement dates for semesters 3 and 5', () => {
     const semester3 = SEMESTER_SCHEDULES.find(({ semester }) => semester === 3);
     const semester5 = SEMESTER_SCHEDULES.find(({ semester }) => semester === 5);
     const semester3Event = BASE_ACADEMIC_EVENTS.find(
@@ -88,10 +88,12 @@ describe('academic calendar data', () => {
       ({ title }) => title === 'Commencement of 5th Semester classes'
     );
 
-    expect(semester3?.commencement).toBe('2026-09-07');
-    expect(semester3?.commencement).toBe(semester5?.commencement);
+    expect(semester3?.commencement).toBe('2026-09-08');
+    expect(semester5?.commencement).toBe('2026-09-07');
     expect(semester3Event?.startDate).toBe(semester3?.commencement);
-    expect(semester3Event?.endDate).toBe(semester5Event?.startDate);
+    expect(semester3Event?.endDate).toBe(semester3?.commencement);
+    expect(semester5Event?.startDate).toBe(semester5?.commencement);
+    expect(semester5Event?.endDate).toBe(semester5?.commencement);
   });
 
   test('groups derived events for semesters with identical schedule dates', () => {

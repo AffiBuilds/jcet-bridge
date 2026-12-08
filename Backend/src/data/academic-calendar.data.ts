@@ -94,8 +94,8 @@ export const BASE_ACADEMIC_EVENTS: CalendarEvent[] = [
   createEvent(
     'Commencement of 3rd Semester classes',
     'SEMESTER',
-    '2026-09-07',
-    '2026-09-07',
+    '2026-09-08',
+    '2026-09-08',
     [3]
   ),
   createEvent('Ganesh Chaturthi', 'HOLIDAY', '2026-09-14', '2026-09-14', COMMON_SEMESTERS),
@@ -265,7 +265,7 @@ export const SEMESTER_SCHEDULES: SemesterSchedule[] = [
   },
   {
     semester: 3,
-    commencement: '2026-09-07',
+    commencement: '2026-09-08',
     lastWorkingDay: '2026-12-30',
     theoryExam: { start: '2027-01-04', end: '2027-02-05' },
     practicalExam: { start: '2027-02-08', end: '2027-02-20' },
